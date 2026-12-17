@@ -341,13 +341,13 @@ it('should validate password complexity', () => {
 - **HTTP Testing**: Supertest (for route tests)
 
 ### Mocking
-- **Service Layer**: Fully mocked (userService)
-- **Middleware**: Mocked (authenticate, authorize, validate)
-- **External Dependencies**: Mocked
+- **Service Layer**: Mocked in controller and route unit tests
+- **Middleware**: Real authentication, authorization, and validation in route tests
+- **HTTP**: Supertest exercises the mounted router
 
 ### Database
-- **Type**: None (all mocked)
-- **Connection**: Not required for tests
+- **Type**: The lifecycle test starts and stops a disposable MongoDB instance.
+- **Connection**: No external database or application credentials required. The first run may download a MongoDB binary; set MONGOMS_SYSTEM_BINARY to use a local installation.
 
 ---
 
@@ -417,7 +417,7 @@ DEBUG=* npm test
 
 **These tests are CI/CD ready:**
 - ✅ No external dependencies
-- ✅ No database required
+- ✅ No external database required
 - ✅ Deterministic results
 - ✅ Fast execution (~5 seconds)
 - ✅ Comprehensive coverage

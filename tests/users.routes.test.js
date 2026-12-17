@@ -12,135 +12,27 @@ vi.mock('../src/module/users/users.service.js', () => ({
         findAll: vi.fn(),
         create: vi.fn(),
         findById: vi.fn(),
-        updateByIdSafe: vi.fn(),
+        updateById: vi.fn(),
         deleteById: vi.fn(),
         restoreById: vi.fn()
     }
 }));
 
-// Mock responses
-vi.mock('../src/shared/responses/apiResponse.js', () => ({
-    created: vi.fn(async (res, data, message, meta = {}) => {
-        res.status(201);
-        res.json({
-            status: 'success',
-            message,
-            code: null,
-            data,
-            errors: null,
-            meta: { timestamp: new Date().toISOString(), ...meta }
-        });
-    }),
-    success: vi.fn(async (res, data, message, code = 200, meta = {}) => {
-        res.status(code);
-        res.json({
-            status: 'success',
-            message,
-            code: null,
-            data,
-            errors: null,
-            meta: { timestamp: new Date().toISOString(), ...meta }
-        });
-    })
-}));
+import users from '../src/module/users/users.routes.js';
+import { userService } from '../src/module/users/users.service.js';
+import { USER_FIELDS } from '../src/module/users/users.constants.js';
+import errorHandler from '../src/shared/errors/errorHandler.js';
+import { signAccessToken } from '../src/shared/security/jwt.js';
 
-// Mock pickFields
-vi.mock('../src/shared/utils/pickFields.js', () => ({
-    pickFields: (obj, fields) => {
-        return fields.reduce((acc, field) => {
-            if (obj?.hasOwnProperty(field)) acc[field] = obj[field];
-            return acc;
-        }, {});
-    }
-}));
-
-// Mock catchAsync
-vi.mock('../src/shared/utils/catchAsync.js', () => ({
-    default: (fn) => (req, res, next) => fn(req, res, next).catch(next)
-}));
-
-// Mock authenticate middleware
-const mockAuthenticate = (req, res, next) => {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        return res.status(401).json({ error: 'Authentication required' });
-    }
-    const token = authHeader.split(' ')[1];
-    if (token === 'valid-admin-token') {
-        req.user = { id: 'admin-001', role: 'ADMIN' };
-        return next();
-    }
-    if (token === 'valid-client-token') {
-        req.user = { id: 'client-001', role: 'CLIENT' };
-        return next();
-    }
-    return res.status(401).json({ error: 'Invalid token' });
-};
-
-// Mock authorize middleware
-const mockAuthorize = (allowedRoles = []) => (req, res, next) => {
-    if (!req.user) {
-        return res.status(401).json({ error: 'Authentication required' });
-    }
-    if (!Array.isArray(allowedRoles) || allowedRoles.length === 0) {
-        return next();
-    }
-    if (!allowedRoles.includes(req.user.role)) {
-        return res.status(403).json({ error: 'Insufficient permissions' });
-    }
-    return next();
-};
-
-// Mock validate middleware
-const mockValidate = (schema) => (req, res, next) => {
-    // Simple validation - check required fields
-    if (schema.body) {
-        const { name, email, password } = req.body;
-        if (!name || name.length < 2) {
-            return res.status(400).json({ error: 'Invalid name' });
-        }
-        if (!email || !email.includes('@')) {
-            return res.status(400).json({ error: 'Invalid email' });
-        }
-        if (password && (password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password))) {
-            return res.status(400).json({ error: 'Invalid password' });
-        }
-    }
-    next();
-};
-
-// Create test Express app
-const createTestApp = () => {
-    const app = express();
-    app.use(express.json());
-
-    // Import controllers and routes
-    const usersController = require('../src/module/users/users.controller.js');
-    const { userSchema } = require('../src/module/users/users.schema.js');
-    const { ROLES } = require('../src/module/users/users.constants.js');
-
-    // Setup routes
-    app.get('/users', mockAuthenticate, usersController.index);
-    app.post('/users', mockValidate(userSchema), usersController.store);
-    app.get('/users/me', mockAuthenticate, usersController.me);
-    app.patch('/users/me', mockAuthenticate, usersController.updateMe);
-    app.get('/users/:id', mockAuthenticate, mockAuthorize([ROLES.ADMIN]), usersController.show);
-    app.patch('/users/:id', mockAuthenticate, mockAuthorize([ROLES.ADMIN]), usersController.update);
-    app.delete('/users/:id', mockAuthenticate, mockAuthorize([ROLES.ADMIN]), usersController.destroy);
-    app.post('/users/:id/restore', mockAuthenticate, mockAuthorize([ROLES.ADMIN]), usersController.restore);
-
-    return app;
-};
+const adminAuthorization = 'Bearer ' + signAccessToken({ _id: 'admin-001', role: 'ADMIN' });
+const clientAuthorization = 'Bearer ' + signAccessToken({ _id: 'client-001', role: 'CLIENT' });
+const app = express();
+app.use(express.json());
+app.use(users.basePath, users.routes);
+app.use(errorHandler);
 
 describe('Users Routes', () => {
-    let app;
-    const { userService } = require('../src/module/users/users.service.js');
-
-    beforeEach(() => {
-        vi.clearAllMocks();
-        app = createTestApp();
-    });
-
+    beforeEach(() => vi.resetAllMocks());
     // ═══════════════════════════════════════════════════════════════
     // INDEX ROUTE - GET /users
     // ═══════════════════════════════════════════════════════════════
@@ -150,7 +42,7 @@ describe('Users Routes', () => {
                 .get('/users')
                 .expect(401);
 
-            expect(response.body.error).toBe('Authentication required');
+            expect(response.body.message).toBe('Authentication required');
         });
 
         it('should return users for authenticated requests', async () => {
@@ -165,7 +57,7 @@ describe('Users Routes', () => {
 
             const response = await request(app)
                 .get('/users')
-                .set('Authorization', 'Bearer valid-admin-token')
+                .set('Authorization', adminAuthorization)
                 .expect(200);
 
             expect(response.body.status).toBe('success');
@@ -179,10 +71,10 @@ describe('Users Routes', () => {
 
             await request(app)
                 .get('/users?page=2&limit=5')
-                .set('Authorization', 'Bearer valid-admin-token')
+                .set('Authorization', adminAuthorization)
                 .expect(200);
 
-            expect(userService.findAll).toHaveBeenCalledWith({ page: '2', limit: '5' });
+            expect(userService.findAll).toHaveBeenCalledWith({ page: '2', limit: '5' }, USER_FIELDS.public);
         });
 
         it('should support search query', async () => {
@@ -193,10 +85,10 @@ describe('Users Routes', () => {
 
             await request(app)
                 .get('/users?search=john')
-                .set('Authorization', 'Bearer valid-admin-token')
+                .set('Authorization', adminAuthorization)
                 .expect(200);
 
-            expect(userService.findAll).toHaveBeenCalledWith({ search: 'john' });
+            expect(userService.findAll).toHaveBeenCalledWith({ search: 'john' }, USER_FIELDS.public);
         });
 
         it('should work for both admin and client users', async () => {
@@ -208,7 +100,7 @@ describe('Users Routes', () => {
             // Test with client token
             await request(app)
                 .get('/users')
-                .set('Authorization', 'Bearer valid-client-token')
+                .set('Authorization', clientAuthorization)
                 .expect(200);
 
             expect(userService.findAll).toHaveBeenCalled();
@@ -234,7 +126,7 @@ describe('Users Routes', () => {
                 toObject: () => ({ name: 'John Doe', email: 'john@example.com' })
             };
 
-            userService.create.mockResolvedValue(mockUser);
+            userService.create.mockResolvedValue({ data: mockUser });
 
             const response = await request(app)
                 .post('/users')
@@ -260,7 +152,7 @@ describe('Users Routes', () => {
                 toObject: () => ({ name: 'Jane Doe', email: 'jane@example.com' })
             };
 
-            userService.create.mockResolvedValue(mockUser);
+            userService.create.mockResolvedValue({ data: mockUser });
 
             const response = await request(app)
                 .post('/users')
@@ -279,7 +171,7 @@ describe('Users Routes', () => {
                 })
                 .expect(400);
 
-            expect(response.body.error).toBe('Invalid name');
+            expect(response.body.errors).toHaveProperty('name');
         });
 
         it('should return 400 for invalid email', async () => {
@@ -292,7 +184,7 @@ describe('Users Routes', () => {
                 })
                 .expect(400);
 
-            expect(response.body.error).toBe('Invalid email');
+            expect(response.body.errors).toHaveProperty('email');
         });
 
         it('should return 400 for weak password', async () => {
@@ -305,7 +197,7 @@ describe('Users Routes', () => {
                 })
                 .expect(400);
 
-            expect(response.body.error).toBe('Invalid password');
+            expect(response.body.errors).toHaveProperty('password');
         });
 
         it('should return 400 for name too short', async () => {
@@ -318,7 +210,7 @@ describe('Users Routes', () => {
                 })
                 .expect(400);
 
-            expect(response.body.error).toBe('Invalid name');
+            expect(response.body.errors).toHaveProperty('name');
         });
 
         it('should exclude password from response', async () => {
@@ -337,7 +229,7 @@ describe('Users Routes', () => {
                 toObject: () => ({ name: 'John Doe', email: 'john@example.com' })
             };
 
-            userService.create.mockResolvedValue(mockUser);
+            userService.create.mockResolvedValue({ data: mockUser });
 
             const response = await request(app)
                 .post('/users')
@@ -357,7 +249,7 @@ describe('Users Routes', () => {
                 .get('/users/me')
                 .expect(401);
 
-            expect(response.body.error).toBe('Authentication required');
+            expect(response.body.message).toBe('Authentication required');
         });
 
         it('should return current user profile', async () => {
@@ -373,11 +265,11 @@ describe('Users Routes', () => {
                 })
             };
 
-            userService.findById.mockResolvedValue(mockUser);
+            userService.findById.mockResolvedValue({ data: mockUser });
 
             const response = await request(app)
                 .get('/users/me')
-                .set('Authorization', 'Bearer valid-admin-token')
+                .set('Authorization', adminAuthorization)
                 .expect(200);
 
             expect(response.body.status).toBe('success');
@@ -385,11 +277,11 @@ describe('Users Routes', () => {
         });
 
         it('should return 404 for non-existent user', async () => {
-            userService.findById.mockResolvedValue(null);
+            userService.findById.mockResolvedValue({ data: null });
 
             const response = await request(app)
                 .get('/users/me')
-                .set('Authorization', 'Bearer valid-admin-token')
+                .set('Authorization', adminAuthorization)
                 .expect(404);
 
             expect(response.body.data).toBeNull();
@@ -408,11 +300,11 @@ describe('Users Routes', () => {
                 })
             };
 
-            userService.findById.mockResolvedValue(mockClientUser);
+            userService.findById.mockResolvedValue({ data: mockClientUser });
 
             const response = await request(app)
                 .get('/users/me')
-                .set('Authorization', 'Bearer valid-client-token')
+                .set('Authorization', clientAuthorization)
                 .expect(200);
 
             expect(response.body.status).toBe('success');
@@ -429,7 +321,7 @@ describe('Users Routes', () => {
                 .send({ name: 'New Name' })
                 .expect(401);
 
-            expect(response.body.error).toBe('Authentication required');
+            expect(response.body.message).toBe('Authentication required');
         });
 
         it('should update user profile', async () => {
@@ -447,24 +339,24 @@ describe('Users Routes', () => {
                 })
             };
 
-            userService.updateByIdSafe.mockResolvedValue(mockUser);
+            userService.updateById.mockResolvedValue({ data: mockUser });
 
             const response = await request(app)
                 .patch('/users/me')
-                .set('Authorization', 'Bearer valid-client-token')
+                .set('Authorization', clientAuthorization)
                 .send(updateData)
                 .expect(200);
 
             expect(response.body.status).toBe('success');
-            expect(userService.updateByIdSafe).toHaveBeenCalledWith('client-001', updateData);
+            expect(userService.updateById).toHaveBeenCalledWith('client-001', updateData);
         });
 
         it('should return 404 when user not found', async () => {
-            userService.updateByIdSafe.mockResolvedValue(null);
+            userService.updateById.mockResolvedValue({ data: null });
 
             const response = await request(app)
                 .patch('/users/me')
-                .set('Authorization', 'Bearer valid-client-token')
+                .set('Authorization', clientAuthorization)
                 .send({ name: 'New Name' })
                 .expect(404);
 
@@ -481,16 +373,16 @@ describe('Users Routes', () => {
                 .get('/users/user-123')
                 .expect(401);
 
-            expect(response.body.error).toBe('Authentication required');
+            expect(response.body.message).toBe('Authentication required');
         });
 
         it('should require ADMIN role', async () => {
             const response = await request(app)
                 .get('/users/user-123')
-                .set('Authorization', 'Bearer valid-client-token')
+                .set('Authorization', clientAuthorization)
                 .expect(403);
 
-            expect(response.body.error).toBe('Insufficient permissions');
+            expect(response.body.message).toBe('Insufficient permissions');
         });
 
         it('should return user for admin', async () => {
@@ -506,11 +398,11 @@ describe('Users Routes', () => {
                 })
             };
 
-            userService.findById.mockResolvedValue(mockUser);
+            userService.findById.mockResolvedValue({ data: mockUser });
 
             const response = await request(app)
                 .get('/users/user-456')
-                .set('Authorization', 'Bearer valid-admin-token')
+                .set('Authorization', adminAuthorization)
                 .expect(200);
 
             expect(response.body.status).toBe('success');
@@ -518,11 +410,11 @@ describe('Users Routes', () => {
         });
 
         it('should return 404 for non-existent user', async () => {
-            userService.findById.mockResolvedValue(null);
+            userService.findById.mockResolvedValue({ data: null });
 
             const response = await request(app)
                 .get('/users/nonexistent')
-                .set('Authorization', 'Bearer valid-admin-token')
+                .set('Authorization', adminAuthorization)
                 .expect(404);
 
             expect(response.body.data).toBeNull();
@@ -536,11 +428,11 @@ describe('Users Routes', () => {
         it('should require ADMIN role', async () => {
             const response = await request(app)
                 .patch('/users/user-123')
-                .set('Authorization', 'Bearer valid-client-token')
+                .set('Authorization', clientAuthorization)
                 .send({ role: 'ADMIN' })
                 .expect(403);
 
-            expect(response.body.error).toBe('Insufficient permissions');
+            expect(response.body.message).toBe('Insufficient permissions');
         });
 
         it('should update user for admin', async () => {
@@ -558,24 +450,24 @@ describe('Users Routes', () => {
                 })
             };
 
-            userService.updateByIdSafe.mockResolvedValue(mockUser);
+            userService.updateById.mockResolvedValue({ data: mockUser });
 
             const response = await request(app)
                 .patch('/users/user-456')
-                .set('Authorization', 'Bearer valid-admin-token')
+                .set('Authorization', adminAuthorization)
                 .send(updateData)
                 .expect(200);
 
             expect(response.body.status).toBe('success');
-            expect(userService.updateByIdSafe).toHaveBeenCalledWith('user-456', updateData);
+            expect(userService.updateById).toHaveBeenCalledWith('user-456', updateData);
         });
 
         it('should return 404 for non-existent user', async () => {
-            userService.updateByIdSafe.mockResolvedValue(null);
+            userService.updateById.mockResolvedValue({ data: null });
 
             const response = await request(app)
                 .patch('/users/nonexistent')
-                .set('Authorization', 'Bearer valid-admin-token')
+                .set('Authorization', adminAuthorization)
                 .send({ name: 'Name' })
                 .expect(404);
 
@@ -590,18 +482,18 @@ describe('Users Routes', () => {
         it('should require ADMIN role', async () => {
             const response = await request(app)
                 .delete('/users/user-123')
-                .set('Authorization', 'Bearer valid-client-token')
+                .set('Authorization', clientAuthorization)
                 .expect(403);
 
-            expect(response.body.error).toBe('Insufficient permissions');
+            expect(response.body.message).toBe('Insufficient permissions');
         });
 
         it('should delete user for admin', async () => {
-            userService.deleteById.mockResolvedValue({ _id: 'user-456', deletedAt: new Date() });
+            userService.deleteById.mockResolvedValue({ data: { _id: 'user-456', deletedAt: new Date() } });
 
             const response = await request(app)
                 .delete('/users/user-456')
-                .set('Authorization', 'Bearer valid-admin-token')
+                .set('Authorization', adminAuthorization)
                 .expect(200);
 
             expect(response.body.status).toBe('success');
@@ -614,11 +506,11 @@ describe('Users Routes', () => {
                 deletedAt: new Date('2024-01-15T10:00:00Z')
             };
 
-            userService.deleteById.mockResolvedValue(deletedUser);
+            userService.deleteById.mockResolvedValue({ data: { data: deletedUser } });
 
             const response = await request(app)
                 .delete('/users/user-456')
-                .set('Authorization', 'Bearer valid-admin-token')
+                .set('Authorization', adminAuthorization)
                 .expect(200);
 
             expect(userService.deleteById).toHaveBeenCalledWith('user-456');
@@ -632,10 +524,10 @@ describe('Users Routes', () => {
         it('should require ADMIN role', async () => {
             const response = await request(app)
                 .post('/users/user-123/restore')
-                .set('Authorization', 'Bearer valid-client-token')
+                .set('Authorization', clientAuthorization)
                 .expect(403);
 
-            expect(response.body.error).toBe('Insufficient permissions');
+            expect(response.body.message).toBe('Insufficient permissions');
         });
 
         it('should restore deleted user for admin', async () => {
@@ -651,11 +543,11 @@ describe('Users Routes', () => {
                 })
             };
 
-            userService.restoreById.mockResolvedValue(mockRestoredUser);
+            userService.restoreById.mockResolvedValue({ data: mockRestoredUser });
 
             const response = await request(app)
                 .post('/users/user-456/restore')
-                .set('Authorization', 'Bearer valid-admin-token')
+                .set('Authorization', adminAuthorization)
                 .expect(200);
 
             expect(response.body.status).toBe('success');
@@ -663,11 +555,11 @@ describe('Users Routes', () => {
         });
 
         it('should return 404 if user not found or already active', async () => {
-            userService.restoreById.mockResolvedValue(null);
+            userService.restoreById.mockResolvedValue({ data: null });
 
             const response = await request(app)
                 .post('/users/nonexistent/restore')
-                .set('Authorization', 'Bearer valid-admin-token')
+                .set('Authorization', adminAuthorization)
                 .expect(404);
 
             expect(response.body.data).toBeNull();
@@ -683,7 +575,7 @@ describe('Users Routes', () => {
                 .get('/users')
                 .expect(401);
 
-            expect(response.body.error).toBe('Authentication required');
+            expect(response.body.message).toBe('Authentication required');
         });
 
         it('should reject request without Bearer prefix', async () => {
@@ -692,7 +584,7 @@ describe('Users Routes', () => {
                 .set('Authorization', 'Basic user:pass')
                 .expect(401);
 
-            expect(response.body.error).toBe('Authentication required');
+            expect(response.body.message).toBe('Authentication required');
         });
 
         it('should reject invalid token', async () => {
@@ -701,7 +593,7 @@ describe('Users Routes', () => {
                 .set('Authorization', 'Bearer invalid-token')
                 .expect(401);
 
-            expect(response.body.error).toBe('Invalid token');
+            expect(response.body.message).toBe('Invalid or expired authentication token');
         });
 
         it('should accept valid admin token', async () => {
@@ -712,7 +604,7 @@ describe('Users Routes', () => {
 
             const response = await request(app)
                 .get('/users')
-                .set('Authorization', 'Bearer valid-admin-token')
+                .set('Authorization', adminAuthorization)
                 .expect(200);
 
             expect(response.body.status).toBe('success');
@@ -724,14 +616,11 @@ describe('Users Routes', () => {
     // ═══════════════════════════════════════════════════════════════
     describe('Authorization scenarios', () => {
         it('should allow admin to access admin endpoints', async () => {
-            userService.findById.mockResolvedValue({
-                _id: 'user-1',
-                toObject: () => ({ name: 'User', email: 'user@example.com', role: 'CLIENT' })
-            });
+            userService.findById.mockResolvedValue({ data: { _id: 'user-1', name: 'User', email: 'user@example.com', role: 'CLIENT' } });
 
             const response = await request(app)
                 .get('/users/user-1')
-                .set('Authorization', 'Bearer valid-admin-token')
+                .set('Authorization', adminAuthorization)
                 .expect(200);
 
             expect(response.body.status).toBe('success');
@@ -740,21 +629,18 @@ describe('Users Routes', () => {
         it('should deny client access to admin endpoints', async () => {
             const response = await request(app)
                 .get('/users/user-1')
-                .set('Authorization', 'Bearer valid-client-token')
+                .set('Authorization', clientAuthorization)
                 .expect(403);
 
-            expect(response.body.error).toBe('Insufficient permissions');
+            expect(response.body.message).toBe('Insufficient permissions');
         });
 
         it('should allow client to access their own profile', async () => {
-            userService.findById.mockResolvedValue({
-                _id: 'client-001',
-                toObject: () => ({ name: 'Client', email: 'client@example.com', role: 'CLIENT' })
-            });
+            userService.findById.mockResolvedValue({ data: { _id: 'client-001', name: 'Client', email: 'client@example.com', role: 'CLIENT' } });
 
             const response = await request(app)
                 .get('/users/me')
-                .set('Authorization', 'Bearer valid-client-token')
+                .set('Authorization', clientAuthorization)
                 .expect(200);
 
             expect(response.body.status).toBe('success');
@@ -775,7 +661,7 @@ describe('Users Routes', () => {
                 })
                 .expect(400);
 
-            expect(response.body.error).toContain('Invalid email');
+            expect(response.body.errors).toHaveProperty('email');
         });
 
         it('should validate password complexity', async () => {
@@ -788,7 +674,7 @@ describe('Users Routes', () => {
                 })
                 .expect(400);
 
-            expect(response.body.error).toContain('Invalid password');
+            expect(response.body.errors).toHaveProperty('password');
         });
 
         it('should validate name length', async () => {
@@ -801,7 +687,7 @@ describe('Users Routes', () => {
                 })
                 .expect(400);
 
-            expect(response.body.error).toContain('Invalid name');
+            expect(response.body.errors).toHaveProperty('name');
         });
 
         it('should accept valid user data', async () => {
@@ -810,7 +696,7 @@ describe('Users Routes', () => {
                 toObject: () => ({ name: 'John Doe', email: 'john@example.com' })
             };
 
-            userService.create.mockResolvedValue(mockUser);
+            userService.create.mockResolvedValue({ data: mockUser });
 
             const response = await request(app)
                 .post('/users')

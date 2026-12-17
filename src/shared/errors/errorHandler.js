@@ -4,6 +4,10 @@ import { mapDbError } from "./dbErrorMap.js"
 import AppError from "./AppError.js"
 
 const errorHandler = (err, req, res, next) => {
+    if (err.code === "EBADCSRFTOKEN") {
+        err = new AppError("Invalid CSRF token", 403, null, { code: "EBADCSRFTOKEN" });
+    }
+
     // 1️⃣ Zod validation errors
     if (err instanceof ZodError && Array.isArray(err.issues)) {
         const details = {}

@@ -91,9 +91,7 @@ const Category = createModel({
         --------------------------------------------------- */
         schema.pre("save", async function () {
             if (this.parentId && this.isModified("parentId")) {
-                const parent = await schema
-                    .model("Category")
-                    .findById(this.parentId);
+                const parent = await this.constructor.findById(this.parentId);
 
                 if (parent && parent.level >= MAX_CATEGORY_DEPTH) {
                     throw new Error(

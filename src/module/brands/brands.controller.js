@@ -171,7 +171,7 @@ export const show = catchAsync(async (req, res) => {
 export const store = catchAsync(async (req, res) => {
 
     const result =
-        await brandsService.create(req.body);
+        await brandsService.create(req.validated.body);
 
     return created(
         res,
@@ -186,7 +186,7 @@ export const store = catchAsync(async (req, res) => {
 export const update = catchAsync(async (req, res) => {
 
     const allowedUpdates =
-        pickFields(req.body, BRAND_FIELDS.update);
+        pickFields(req.validated.body, BRAND_FIELDS.update);
 
     const result =
         await brandsService.updateById(

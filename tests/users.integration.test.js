@@ -1,4 +1,9 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
+import request from 'supertest';
+import mongoose from 'mongoose';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import app from '../src/app.js';
+import { User } from '../src/module/users/users.model.js';
 
 // ═══════════════════════════════════════════════════════════════
 // Integration Tests - Users Module
@@ -6,53 +11,55 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 describe('Users Module - Integration Tests', () => {
     // Mock data
-    const mockUser = {
-        _id: '507f1f77bcf86cd799439011',
-        name: 'John Doe',
-        email: 'john@example.com',
-        password: '$2b$10$hashedpassword',
-        role: 'CLIENT',
-        createdAt: new Date('2024-01-01'),
-        updatedAt: new Date('2024-01-01'),
-        deletedAt: null
-    };
-
-    const mockAdminUser = {
-        _id: '507f1f77bcf86cd799439012',
-        name: 'Admin User',
-        email: 'admin@example.com',
-        password: '$2b$10$hashedpassword',
-        role: 'ADMIN',
-        createdAt: new Date('2024-01-01'),
-        updatedAt: new Date('2024-01-01'),
-        deletedAt: null
-    };
+    const mockUser = { role: 'CLIENT' };
+    const mockAdminUser = { role: 'ADMIN' };
 
     // ═══════════════════════════════════════════════════════════════
     // TEST SCENARIO 1: Complete User Lifecycle
     // ═══════════════════════════════════════════════════════════════
     describe('Scenario 1: Complete user lifecycle', () => {
-        it('should create, read, update, and delete a user', async () => {
-            // 1. Create user
-            expect(mockUser.email).toBe('john@example.com');
-            expect(mockUser.role).toBe('CLIENT');
+        it('persists profile and admin updates, soft deletion, and restoration', async () => {
+            const database = await MongoMemoryServer.create({
+                instance: { storageEngine: 'wiredTiger' }
+            });
+            try {
+                await mongoose.connect(database.getUri());
+                const api = request(app);
+                const users = '/api/v1/users';
+                const password = 'SamplePass123';
+                const admin = await User.create({ name: 'Admin', email: 'admin@example.test', password, role: 'ADMIN' });
+                const email = 'client@example.test';
+                const registration = await api.post(users)
+                    .send({ name: 'Client', email, password }).expect(201);
+                const target = users + '/' + registration.body.data._id;
+                async function login(email) {
+                    const response = await api.post('/api/v1/auth/login').send({ email, password }).expect(200);
+                    return 'Bearer ' + response.body.data.accessToken;
+                }
+                const clientAuth = await login(email);
+                const adminAuth = await login(admin.email);
+                await api.patch(users + '/me').set('Authorization', clientAuth)
+                    .send({ name: 'Updated', role: 'MANAGER' }).expect(200);
+                const profile = await api.get(users + '/me').set('Authorization', clientAuth).expect(200);
+                expect(profile.body.data).toMatchObject({ name: 'Updated', role: 'CLIENT' });
 
-            // 2. Read user
-            expect(mockUser._id).toBeDefined();
-            expect(mockUser.name).toBe('John Doe');
+                await api.patch(target).set('Authorization', adminAuth).send({ role: 'MANAGER' }).expect(200);
+                const updated = await api.get(target).set('Authorization', adminAuth).expect(200);
+                expect(updated.body.data.role).toBe('MANAGER');
 
-            // 3. Update user
-            mockUser.name = 'John Updated';
-            expect(mockUser.name).toBe('John Updated');
-
-            // 4. Soft delete user
-            mockUser.deletedAt = new Date();
-            expect(mockUser.deletedAt).toBeDefined();
-
-            // 5. Restore user
-            mockUser.deletedAt = null;
-            expect(mockUser.deletedAt).toBeNull();
-        });
+                await api.delete(target).set('Authorization', adminAuth).expect(200);
+                await api.get(target).set('Authorization', adminAuth).expect(404);
+                await api.post(target + '/restore').set('Authorization', adminAuth).expect(200);
+                const restored = await api.get(target).set('Authorization', adminAuth).expect(200);
+                expect(restored.body.data).toMatchObject({ email, role: 'MANAGER' });
+            } finally {
+                try {
+                    await mongoose.disconnect();
+                } finally {
+                    await database.stop();
+                }
+            }
+        }, 120000);
     });
 
     // ═══════════════════════════════════════════════════════════════
@@ -125,12 +132,7 @@ describe('Users Module - Integration Tests', () => {
     // TEST SCENARIO 3: Permission and Authorization Flow
     // ═══════════════════════════════════════════════════════════════
     describe('Scenario 3: Permission and authorization flow', () => {
-        const users = [mockUser, mockAdminUser, {
-            _id: 'manager-001',
-            name: 'Manager User',
-            role: 'MANAGER',
-            email: 'manager@example.com'
-        }];
+        const manager = { role: 'MANAGER' };
 
         it('should enforce role-based access control', () => {
             // Client user should only access their own profile
@@ -142,7 +144,7 @@ describe('Users Module - Integration Tests', () => {
             expect(adminCanAccessAll).toBe(true);
 
             // Manager should have certain permissions
-            const managerCanAccess = users[2].role === 'MANAGER';
+            const managerCanAccess = manager.role === 'MANAGER';
             expect(managerCanAccess).toBe(true);
         });
 
@@ -473,7 +475,7 @@ describe('Users Module - Integration Tests', () => {
 
             const results = await Promise.all(promises);
             expect(results).toHaveLength(5);
-            expect(new Set(results.map(u => u.email))).toHaveSize(5);
+            expect(new Set(results.map(u => u.email)).size).toBe(5);
         });
 
         it('should handle multiple user reads', async () => {

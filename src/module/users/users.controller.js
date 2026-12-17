@@ -30,7 +30,7 @@ export const index = catchAsync(async (req, res) => {
 ============================================================ */
 
 export const store = catchAsync(async (req, res) => {
-    const result = await userService.create(req.body);
+    const result = await userService.create(req.validated.body);
     return created(res, formatUser(result.data), "User created successfully");
 });
 
@@ -74,7 +74,7 @@ export const show = catchAsync(async (req, res) => {
 ============================================================ */
 
 export const update = catchAsync(async (req, res) => {
-    const allowedUpdates = pickFields(req.body, USER_FIELDS.update);
+    const allowedUpdates = pickFields(req.body, [...USER_FIELDS.update, ...USER_FIELDS.roleUpdate]);
     const result = await userService.updateById(req.params.id, allowedUpdates);
 
     if (!result.data)

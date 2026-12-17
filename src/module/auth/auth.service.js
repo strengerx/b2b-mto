@@ -7,10 +7,13 @@ import {
     INPUT_CONSTRAINTS
 } from "./auth.constants.js";
 
+export const findEligibleAccount = (filter) =>
+    User.findOne({ ...filter, deletedAt: null, isActive: { $ne: false } });
+
 /**
  * Verifies user credentials with security hardening
  * @param {Object} params - Parameters object
- * @param {string} params.identifier - Email or username
+ * @param {string} params.identifier - Email
  * @param {string} params.password - User password
  * @param {Object} params.constraints - Optional query constraints (status, role)
  * @returns {Promise<Object>} Authenticated user object without password
@@ -60,14 +63,11 @@ export const verifyCredentials = async ({
     const normalizedIdentifier = identifier.toLowerCase().trim();
 
     const query = {
-        $or: [
-            { email: normalizedIdentifier },
-            { username: normalizedIdentifier }
-        ],
+        email: normalizedIdentifier,
         ...validatedConstraints
     };
 
-    const user = await User.findOne(query).select("+password");
+    const user = await findEligibleAccount(query).select("+password");
 
     // Timing Attack Mitigation:
     // Always perform password comparison, even if user doesn't exist.

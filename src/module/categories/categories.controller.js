@@ -38,7 +38,7 @@ export const show = catchAsync(async (req, res) => {
  * POST /categories
  */
 export const store = catchAsync(async (req, res) => {
-    const result = await categoryService.create(req.body);
+    const result = await categoryService.create(req.validated.body);
     return created(res, formatCategory(result.data), "Category created successfully");
 });
 
@@ -46,7 +46,7 @@ export const store = catchAsync(async (req, res) => {
  * PATCH /categories/:id
  */
 export const update = catchAsync(async (req, res) => {
-    const allowedUpdates = pickFields(req.body, CATEGORY_FIELDS.update);
+    const allowedUpdates = pickFields(req.validated.body, CATEGORY_FIELDS.update);
     const result = await categoryService.updateById(req.params.id, allowedUpdates);
     if (!result.data) throw new AppError("Category not found", 404);
     return success(res, formatCategory(result.data), "Category updated successfully");
@@ -57,9 +57,6 @@ export const update = catchAsync(async (req, res) => {
  */
 export const destroy = catchAsync(async (req, res) => {
     const { cascade = "moveUp" } = req.query;
-    if (!["moveUp", "archive"].includes(cascade)) {
-        throw new AppError("Invalid cascade strategy", 400);
-    }
     const result = await categoryService.deleteWithCascade(req.params.id, cascade);
     if (!result?.data) throw new AppError("Category not found", 404);
     return success(res, null, "Category deleted successfully");

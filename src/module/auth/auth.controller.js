@@ -4,7 +4,6 @@ import catchAsync from "../../shared/utils/catchAsync.js";
 import * as authService from "./auth.service.js";
 import { generateTokens, verifyRefreshToken } from "../../shared/security/jwt.js";
 import { storeRefreshToken, revokeRefreshToken, rotateRefreshToken } from "./tokens/rft.service.js";
-import { User } from "../users/users.model.js";
 import { unauthorized } from "../../shared/errors/httpErrors.js";
 
 export const login = catchAsync(async (req, res) => {
@@ -56,15 +55,15 @@ export const refresh = catchAsync(async (req, res, next) => {
 
     if (payload.type !== "refresh") return next(unauthorized("Invalid token type"));
 
-    const user = await User.findById(payload.sub);
-    if (!user) return next(unauthorized("Invalid token subject"));
+    const user = await authService.findEligibleAccount({ _id: payload.sub });
+    if (!user || user.isBlocked) return next(unauthorized("Invalid token subject"));
 
     // Generate new tokens
     const { accessToken, refreshToken, refreshTokenMeta } = generateTokens(user);
 
     // Rotate tokens in DB (revoke old, store new)
     await rotateRefreshToken({
-        oldRefreshTokenJwt: refreshJwt,
+        oldJti: payload.jti,
         newJti: refreshTokenMeta.jti,
         userId: user._id,
         expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),

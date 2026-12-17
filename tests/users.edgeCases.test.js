@@ -1,4 +1,6 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
+import { userSchema } from '../src/module/users/users.schema.js';
+import { BaseService } from '../src/shared/services/BaseService.js';
 
 // ═══════════════════════════════════════════════════════════════
 // Edge Cases and Error Scenarios - Users Module
@@ -12,7 +14,7 @@ describe('Users Module - Edge Cases and Error Scenarios', () => {
         it('should handle null/undefined values', () => {
             const inputs = [null, undefined, ''];
             inputs.forEach(input => {
-                const isValid = input && typeof input === 'string' && input.length > 0;
+                const isValid = userSchema.body.shape.name.safeParse(input).success;
                 expect(isValid).toBe(false);
             });
         });
@@ -57,7 +59,7 @@ describe('Users Module - Edge Cases and Error Scenarios', () => {
 
             injectionAttempts.forEach(attempt => {
                 // Should be sanitized/escaped
-                const sanitized = attempt.replace(/[';--]/g, '');
+                const sanitized = attempt.replace(/[';-]/g, '');
                 expect(sanitized).not.toContain("'");
                 expect(sanitized).not.toContain('-');
                 expect(sanitized).not.toContain(';');
@@ -69,8 +71,11 @@ describe('Users Module - Edge Cases and Error Scenarios', () => {
 
             searchTerms.forEach(term => {
                 // Should escape regex special characters
-                const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                expect(escaped).not.toMatch(/[.*+?^${}()|[\]\\]/);
+                const service = new BaseService(null, { searchFields: ['name'] });
+                const { filter } = service.buildFilter({ search: term });
+                const pattern = new RegExp('^' + filter.$or[0].name.$regex + '$');
+                expect(pattern.test(term)).toBe(true);
+                expect(pattern.test('unrelated')).toBe(false);
             });
         });
     });
@@ -208,8 +213,8 @@ describe('Users Module - Edge Cases and Error Scenarios', () => {
         });
 
         it('should handle limit 0', () => {
-            const limit = Math.min(Number(0) || 10, 100);
-            expect(limit).toBe(0); // Or should be defaulted to minimum
+            const service = new BaseService(null);
+            expect(service.buildOptions({ limit: 0 }).limit).toBe(10);
         });
 
         it('should handle negative limit', () => {
@@ -551,18 +556,18 @@ describe('Users Module - Edge Cases and Error Scenarios', () => {
         ];
 
         it('should validate correct email formats', () => {
-            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            const emailSchema = userSchema.body.shape.email;
 
             validEmails.forEach(email => {
-                expect(emailRegex.test(email)).toBe(true);
+                expect(emailSchema.safeParse(email).success).toBe(true);
             });
         });
 
         it('should reject invalid email formats', () => {
-            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            const emailSchema = userSchema.body.shape.email;
 
             invalidEmails.forEach(email => {
-                expect(emailRegex.test(email)).toBe(false);
+                expect(emailSchema.safeParse(email).success).toBe(false);
             });
         });
 

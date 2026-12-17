@@ -170,33 +170,46 @@ export default class CategoryService extends BaseService {
     ============================================================ */
 
     async deleteWithCascade(id, strategy = "moveUp") {
-        const category = await this.model.findById(id);
-        if (!category)
-            throw new AppError("Category not found", 404);
+        if (!["moveUp", "archive"].includes(strategy)) {
+            throw new AppError("Invalid cascade strategy", 400);
+        }
 
-        const hasChildren =
-            await this.model.exists({ parentId: id, deletedAt: null });
-
-        if (hasChildren) {
-            if (strategy === "moveUp") {
-                await this.model.updateMany(
-                    { parentId: id },
-                    {
-                        parentId: category.parentId || null,
-                        ancestors: category.ancestors
-                    }
-                );
-            }
+        return this.model.db.transaction(async (session) => {
+            const category = await this.model.findOneAndUpdate(
+                { _id: id, deletedAt: null },
+                { deletedAt: new Date() },
+                { new: true, session }
+            );
+            if (!category) throw new AppError("Category not found", 404);
 
             if (strategy === "archive") {
                 await this.model.updateMany(
-                    { parentId: id },
-                    { "status.isActive": false }
+                    { parentId: category._id }, { "status.isActive": false }, { session }
                 );
+            } else {
+                // Follow parent links rather than relying on potentially stale ancestor lists.
+                let parents = new Map([[String(category._id), category.ancestors.toObject()]]);
+                const visited = new Set([String(category._id)]);
+                while (parents.size) {
+                    const children = await this.model.find({ parentId: { $in: [...parents.keys()] } })
+                        .select("_id parentId name slug").session(session).lean();
+                    const next = new Map();
+                    const updates = children.map(child => {
+                        const key = String(child._id);
+                        if (visited.has(key)) throw new AppError("Circular category hierarchy", 409);
+                        visited.add(key);
+                        const ancestors = parents.get(String(child.parentId));
+                        const fields = { ancestors, level: ancestors.length };
+                        if (child.parentId.equals(category._id)) fields.parentId = category.parentId;
+                        next.set(key, [...ancestors, { _id: child._id, name: child.name, slug: child.slug }]);
+                        return { updateOne: { filter: { _id: child._id }, update: { $set: fields } } };
+                    });
+                    if (updates.length) await this.model.bulkWrite(updates, { session });
+                    parents = next;
+                }
             }
-        }
-
-        return this.deleteById(id);
+            return this.success(category);
+        });
     }
 
     /* ============================================================

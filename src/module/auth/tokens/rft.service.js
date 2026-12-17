@@ -24,16 +24,6 @@ export const storeRefreshToken = async ({
     });
 };
 
-export const getValidRefreshToken = async (jti) => {
-    const token = await RefreshToken.findOne({
-        jti,
-        revokedAt: null,
-        expiresAt: { $gt: new Date() }
-    });
-
-    return token;
-};
-
 export const revokeRefreshToken = async (refreshTokenJwt) => {
     if (!refreshTokenJwt) return;
 
@@ -57,37 +47,26 @@ export const revokeAllRefreshTokens = async (userId) => {
 };
 
 export const rotateRefreshToken = async ({
-    oldRefreshTokenJwt,
+    oldJti,
     newJti,
     userId,
     expiresAt,
     ip,
     userAgent
 }) => {
-    const payload = verifyRefreshToken(oldRefreshTokenJwt);
+    if (!oldJti) throw new AppError("Invalid refresh token", 401);
 
-    if (!payload?.jti) {
-        throw new AppError("Invalid refresh token", 401);
-    }
+    // Replace the current token only while this session still owns the old JTI.
+    const rotated = await RefreshToken.findOneAndUpdate(
+        { userId, jti: oldJti, revokedAt: null, expiresAt: { $gt: new Date() } },
+        { $set: { jti: newJti, expiresAt, ip, userAgent } },
+        { new: true, runValidators: true }
+    );
 
-    const existing = await getValidRefreshToken(payload.jti);
-
-    if (!existing) {
-        // 🚨 replay detected
+    if (!rotated) {
         await revokeAllRefreshTokens(userId);
         throw new AppError("Refresh token reuse detected", 401);
     }
 
-    // revoke old
-    existing.revokedAt = new Date();
-    await existing.save();
-
-    // create new
-    return storeRefreshToken({
-        userId,
-        jti: newJti,
-        expiresAt,
-        ip,
-        userAgent
-    });
+    return rotated;
 };

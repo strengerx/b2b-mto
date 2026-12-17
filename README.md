@@ -19,7 +19,7 @@ B2B MTO is an API-oriented backend organized around independent modules for **au
 - Centralized error handling
 - Morgan/request logging
 - Swagger/OpenAPI documentation
-- Vitest/Jest test tooling with Supertest
+- Vitest test tooling with Supertest
 - MongoDB Memory Server support for tests
 
 ## Architecture
@@ -67,12 +67,22 @@ The API is mounted under `/api/v1`.
 | Auth | Authentication and authorization flows |
 | Users | User/account management |
 | Categories | Product category management |
-| Products | Product management |
+| Products | Placeholder routes; product CRUD is not implemented |
 | Brands | Brand management |
 
 A health-style root endpoint is available at `/`. Swagger UI is exposed at `/api-docs`, and a CSRF token endpoint is available at `/api/v1/csrf-token`.
 
-> Check the generated Swagger documentation for the current endpoint contract rather than relying on this README as the API specification.
+### Cookie sessions
+
+After login, keep the refresh cookie and request `GET /api/v1/csrf-token`. Keep the cookie from that response too, and send the returned `csrfToken` as the `X-CSRF-Token` header on both `POST /api/v1/auth/refresh` and `POST /api/v1/auth/logout`. Cross-origin browser clients must use `credentials: "include"` on these requests and on login. A missing or invalid CSRF token returns `403`.
+
+Refresh rotates the token atomically. Send only one refresh request at a time per session: reusing a refresh token revokes the account's refresh sessions. Soft-deleted and inactive users cannot log in or refresh; previously issued access tokens remain valid until expiry.
+
+### Catalog and user updates
+
+Brand and category creation and updates use the parsed request body. Admins can change a user's role through `PATCH /api/v1/users/:id`; profile updates through `PATCH /api/v1/users/me` cannot change roles.
+
+`DELETE /api/v1/categories/:id` defaults to `cascade=moveUp`: it promotes direct children and rebuilds descendant breadcrumbs and levels. The alternative, `cascade=archive`, marks direct children inactive. Unknown strategies return `400` without changing the tree.
 
 ## Tech stack
 
@@ -85,14 +95,14 @@ A health-style root endpoint is available at `/`. Swagger UI is exposed at `/api
 - **CORS**
 - **express-rate-limit**
 - **Swagger UI + swagger-jsdoc**
-- **Vitest / Jest / Supertest**
+- **Vitest / Supertest**
 
 ## Getting started
 
 ### Prerequisites
 
 - Node.js
-- MongoDB
+- MongoDB. Category cascade deletion uses a multi-document transaction and requires a replica set or sharded cluster; a standalone server does not support that operation.
 
 ### Install
 
@@ -116,14 +126,10 @@ npm start
 
 ## Testing
 
-The project currently contains both Vitest and Jest test entry points:
+Run the Vitest suite once:
 
 ```bash
-npm test
-```
-
-```bash
-npm run test:jest
+npm test -- --run
 ```
 
 Supertest and MongoDB Memory Server are available for API/integration testing without depending on a long-lived external test database.

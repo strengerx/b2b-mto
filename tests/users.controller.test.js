@@ -15,49 +15,12 @@ vi.mock('../src/module/users/users.service.js', () => ({
         findAll: vi.fn(),
         create: vi.fn(),
         findById: vi.fn(),
-        updateByIdSafe: vi.fn(),
+        updateById: vi.fn(),
         deleteById: vi.fn(),
         restoreById: vi.fn()
     }
 }));
 
-// ✅ 3. Mock apiResponse (NO require, ESM safe)
-vi.mock('../src/shared/responses/apiResponse.js', () => ({
-    created: vi.fn((res, data, message, meta = {}) => {
-        res.status(201);
-        res.json({
-            status: 'success',
-            message,
-            code: null,
-            data,
-            errors: null,
-            meta: { timestamp: new Date().toISOString(), ...meta }
-        });
-    }),
-    success: vi.fn((res, data, message, code = 200, meta = {}) => {
-        res.status(code);
-        res.json({
-            status: 'success',
-            message,
-            code: null,
-            data,
-            errors: null,
-            meta: { timestamp: new Date().toISOString(), ...meta }
-        });
-    })
-}));
-
-// ✅ 4. Mock pickFields
-vi.mock('../src/shared/utils/pickFields.js', () => ({
-    pickFields: (obj, fields) => {
-        return fields.reduce((acc, field) => {
-            if (obj.hasOwnProperty(field)) acc[field] = obj[field];
-            return acc;
-        }, {});
-    }
-}));
-
-// ⬇️ IMPORTANT: Import AFTER mocks
 import * as usersController from '../src/module/users/users.controller.js';
 import { userService } from '../src/module/users/users.service.js';
 
@@ -68,15 +31,14 @@ const createMockReqRes = () => {
     const req = {
         query: {},
         body: {},
+        get validated() { return { body: this.body }; },
         params: {},
-        user: { id: 'user123', role: 'ADMIN' },
-        headers: {}
+        user: { id: 'user123', role: 'ADMIN' }
     };
 
     const res = {
         status: vi.fn().mockReturnThis(),
-        json: vi.fn().mockReturnThis(),
-        end: vi.fn().mockReturnThis()
+        json: vi.fn().mockReturnThis()
     };
 
     return { req, res };
@@ -84,7 +46,7 @@ const createMockReqRes = () => {
 
 describe('Users Controller', () => {
     beforeEach(() => {
-        vi.clearAllMocks();
+        vi.resetAllMocks();
     });
 
     // ═══════════════════════════════════════════════════════════════
@@ -201,7 +163,7 @@ describe('Users Controller', () => {
                 })
             };
 
-            userService.create.mockResolvedValue(mockUser);
+            userService.create.mockResolvedValue({ data: mockUser });
 
             await usersController.store(req, res);
 
@@ -227,11 +189,7 @@ describe('Users Controller', () => {
 
             userService.create.mockRejectedValue(new Error('Validation error'));
 
-            try {
-                await usersController.store(req, res);
-            } catch (err) {
-                expect(err.message).toBe('Validation error');
-            }
+            await expect(usersController.store(req, res)).rejects.toThrow('Validation error');
         });
 
         it('should return 400 for invalid email format', async () => {
@@ -244,11 +202,7 @@ describe('Users Controller', () => {
 
             userService.create.mockRejectedValue(new Error('Invalid email'));
 
-            try {
-                await usersController.store(req, res);
-            } catch (err) {
-                expect(err.message).toBe('Invalid email');
-            }
+            await expect(usersController.store(req, res)).rejects.toThrow('Invalid email');
         });
 
         it('should return 400 for weak password', async () => {
@@ -261,11 +215,7 @@ describe('Users Controller', () => {
 
             userService.create.mockRejectedValue(new Error('Password too weak'));
 
-            try {
-                await usersController.store(req, res);
-            } catch (err) {
-                expect(err.message).toBe('Password too weak');
-            }
+            await expect(usersController.store(req, res)).rejects.toThrow('Password too weak');
         });
 
         it('should return 409 for duplicate email', async () => {
@@ -281,11 +231,7 @@ describe('Users Controller', () => {
 
             userService.create.mockRejectedValue(duplicateError);
 
-            try {
-                await usersController.store(req, res);
-            } catch (err) {
-                expect(err.code).toBe(11000);
-            }
+            await expect(usersController.store(req, res)).rejects.toMatchObject({ code: 11000 });
         });
 
         it('should exclude password from response', async () => {
@@ -308,7 +254,7 @@ describe('Users Controller', () => {
                 })
             };
 
-            userService.create.mockResolvedValue(mockUser);
+            userService.create.mockResolvedValue({ data: mockUser });
 
             await usersController.store(req, res);
 
@@ -336,7 +282,7 @@ describe('Users Controller', () => {
                 })
             };
 
-            userService.findById.mockResolvedValue(mockUser);
+            userService.findById.mockResolvedValue({ data: mockUser });
 
             await usersController.me(req, res);
 
@@ -348,11 +294,9 @@ describe('Users Controller', () => {
             const { req, res } = createMockReqRes();
             req.user = { id: 'nonexistent', role: 'CLIENT' };
 
-            userService.findById.mockResolvedValue(null);
+            userService.findById.mockResolvedValue({ data: null });
 
-            await usersController.me(req, res);
-
-            expect(res.status).toHaveBeenCalledWith(404);
+            await expect(usersController.me(req, res)).rejects.toMatchObject({ statusCode: 404 });
         });
 
         it('should only return name, email, and role fields', async () => {
@@ -375,7 +319,7 @@ describe('Users Controller', () => {
                 })
             };
 
-            userService.findById.mockResolvedValue(mockUser);
+            userService.findById.mockResolvedValue({ data: mockUser });
 
             await usersController.me(req, res);
 
@@ -404,11 +348,11 @@ describe('Users Controller', () => {
                 })
             };
 
-            userService.updateByIdSafe.mockResolvedValue(mockUser);
+            userService.updateById.mockResolvedValue({ data: mockUser });
 
             await usersController.updateMe(req, res);
 
-            expect(userService.updateByIdSafe).toHaveBeenCalledWith('user123', req.body);
+            expect(userService.updateById).toHaveBeenCalledWith('user123', req.body);
             expect(res.status).toHaveBeenCalledWith(200);
         });
 
@@ -417,11 +361,9 @@ describe('Users Controller', () => {
             req.user = { id: 'nonexistent', role: 'CLIENT' };
             req.body = { name: 'New Name' };
 
-            userService.updateByIdSafe.mockResolvedValue(null);
+            userService.updateById.mockResolvedValue({ data: null });
 
-            await usersController.updateMe(req, res);
-
-            expect(res.status).toHaveBeenCalledWith(404);
+            await expect(usersController.updateMe(req, res)).rejects.toMatchObject({ statusCode: 404 });
         });
 
         it('should not allow role change for client user', async () => {
@@ -441,7 +383,7 @@ describe('Users Controller', () => {
                 })
             };
 
-            userService.updateByIdSafe.mockResolvedValue(mockUser);
+            userService.updateById.mockResolvedValue({ data: mockUser });
 
             await usersController.updateMe(req, res);
 
@@ -469,7 +411,7 @@ describe('Users Controller', () => {
                 })
             };
 
-            userService.findById.mockResolvedValue(mockUser);
+            userService.findById.mockResolvedValue({ data: mockUser });
 
             await usersController.show(req, res);
 
@@ -481,22 +423,18 @@ describe('Users Controller', () => {
             const { req, res } = createMockReqRes();
             req.params = { id: 'nonexistent-id' };
 
-            userService.findById.mockResolvedValue(null);
+            userService.findById.mockResolvedValue({ data: null });
 
-            await usersController.show(req, res);
-
-            expect(res.status).toHaveBeenCalledWith(404);
+            await expect(usersController.show(req, res)).rejects.toMatchObject({ statusCode: 404 });
         });
 
         it('should handle invalid MongoDB ObjectId', async () => {
             const { req, res } = createMockReqRes();
             req.params = { id: 'invalid-id' };
 
-            userService.findById.mockResolvedValue(null);
+            userService.findById.mockResolvedValue({ data: null });
 
-            await usersController.show(req, res);
-
-            expect(res.status).toHaveBeenCalledWith(404);
+            await expect(usersController.show(req, res)).rejects.toMatchObject({ statusCode: 404 });
         });
     });
 
@@ -521,11 +459,11 @@ describe('Users Controller', () => {
                 })
             };
 
-            userService.updateByIdSafe.mockResolvedValue(mockUser);
+            userService.updateById.mockResolvedValue({ data: mockUser });
 
             await usersController.update(req, res);
 
-            expect(userService.updateByIdSafe).toHaveBeenCalledWith('user-456', req.body);
+            expect(userService.updateById).toHaveBeenCalledWith('user-456', req.body);
             expect(res.status).toHaveBeenCalledWith(200);
         });
 
@@ -547,7 +485,7 @@ describe('Users Controller', () => {
                 })
             };
 
-            userService.updateByIdSafe.mockResolvedValue(mockUser);
+            userService.updateById.mockResolvedValue({ data: mockUser });
 
             await usersController.update(req, res);
 
@@ -559,11 +497,9 @@ describe('Users Controller', () => {
             req.params = { id: 'nonexistent' };
             req.body = { name: 'Name' };
 
-            userService.updateByIdSafe.mockResolvedValue(null);
+            userService.updateById.mockResolvedValue({ data: null });
 
-            await usersController.update(req, res);
-
-            expect(res.status).toHaveBeenCalledWith(404);
+            await expect(usersController.update(req, res)).rejects.toMatchObject({ statusCode: 404 });
         });
     });
 
@@ -575,7 +511,7 @@ describe('Users Controller', () => {
             const { req, res } = createMockReqRes();
             req.params = { id: 'user-456' };
 
-            userService.deleteById.mockResolvedValue({ _id: 'user-456' });
+            userService.deleteById.mockResolvedValue({ data: { _id: 'user-456' } });
 
             await usersController.destroy(req, res);
 
@@ -587,7 +523,7 @@ describe('Users Controller', () => {
             const { req, res } = createMockReqRes();
             req.params = { id: 'nonexistent' };
 
-            userService.deleteById.mockResolvedValue(null);
+            userService.deleteById.mockResolvedValue({ data: { data: null } });
 
             await usersController.destroy(req, res);
 
@@ -605,7 +541,7 @@ describe('Users Controller', () => {
                 deletedAt: new Date()
             };
 
-            userService.deleteById.mockResolvedValue(mockDeletedUser);
+            userService.deleteById.mockResolvedValue({ data: { data: mockDeletedUser } });
 
             await usersController.destroy(req, res);
 
@@ -634,7 +570,7 @@ describe('Users Controller', () => {
                 })
             };
 
-            userService.restoreById.mockResolvedValue(mockRestoredUser);
+            userService.restoreById.mockResolvedValue({ data: mockRestoredUser });
 
             await usersController.restore(req, res);
 
@@ -646,11 +582,9 @@ describe('Users Controller', () => {
             const { req, res } = createMockReqRes();
             req.params = { id: 'active-user' };
 
-            userService.restoreById.mockResolvedValue(null);
+            userService.restoreById.mockResolvedValue({ data: null });
 
-            await usersController.restore(req, res);
-
-            expect(res.status).toHaveBeenCalledWith(404);
+            await expect(usersController.restore(req, res)).rejects.toMatchObject({ statusCode: 404 });
         });
 
         it('should clear deletedAt field on restore', async () => {
@@ -669,7 +603,7 @@ describe('Users Controller', () => {
                 })
             };
 
-            userService.restoreById.mockResolvedValue(mockRestoredUser);
+            userService.restoreById.mockResolvedValue({ data: mockRestoredUser });
 
             await usersController.restore(req, res);
 
