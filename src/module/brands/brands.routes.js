@@ -1,3 +1,4 @@
+import { deletedAccess } from "../../shared/middlewares/deletedAccess.js";
 import { Router } from "express";
 import * as brandsController from "./brands.controller.js";
 import { validate } from "../../shared/middlewares/validate.js";
@@ -31,7 +32,7 @@ const router = Router();
  */
 
 // List all brands with filtering
-router.get("/", validate(brandFilterSchema), brandsController.index);
+router.get("/", deletedAccess, validate(brandFilterSchema), brandsController.index);
 
 // Search brands
 router.get("/search", brandsController.search);

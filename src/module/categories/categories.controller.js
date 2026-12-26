@@ -21,7 +21,7 @@ const formatCategory = (category) => {
  * GET /categories
  */
 export const index = catchAsync(async (req, res) => {
-    const result = await categoryService.findAll(req.query, CATEGORY_FIELDS.public);
+    const result = await categoryService.findAll(req.query, CATEGORY_FIELDS.public, { includeDeleted: res.locals?.includeDeleted });
     return success(res, result.data.map(formatCategory), "All categories", 200, result.meta);
 });
 

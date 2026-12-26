@@ -6,15 +6,5 @@ export const softDeletePlugin = (schema) => {
             index: true
         }
     })
-
-    schema.methods.softDelete = function () {
-        this.deletedAt = new Date()
-        this.isActive = false
-        return this.save()
-    }
+    // Lifecycle changes must use conditional service writes, not document saves.
 }
-
-// NOTE: soft-delete plugin only provides the field and helper method.
-// Filtering of deleted records is intentionally handled at the service
-// layer (`BaseService`) to keep behavior explicit and testable.
-

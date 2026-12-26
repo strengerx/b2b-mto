@@ -25,7 +25,8 @@ const categorySchema = {
             validator: async function (value) {
                 if (!value) return true;
                 if (this._id && value.equals(this._id)) return false; // Prevent self-reference
-                const parent = await Category.exists({ _id: value, deletedAt: null });
+                const session = this.getOptions?.().session ?? this.$session?.() ?? null;
+                const parent = await Category.exists({ _id: value, deletedAt: null }).session(session);
                 return !!parent;
             },
             message: "Parent category does not exist or has been deleted"
@@ -91,7 +92,7 @@ const Category = createModel({
         --------------------------------------------------- */
         schema.pre("save", async function () {
             if (this.parentId && this.isModified("parentId")) {
-                const parent = await this.constructor.findById(this.parentId);
+                const parent = await this.constructor.findById(this.parentId).session(this.$session());
 
                 if (parent && parent.level >= MAX_CATEGORY_DEPTH) {
                     throw new Error(

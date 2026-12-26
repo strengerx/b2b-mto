@@ -27,7 +27,7 @@ const formatBrand = (brand) => {
  */
 export const index = catchAsync(async (req, res) => {
     const query = req.validated?.query || {};
-    const result = await brandsService.findAll(query, BRAND_FIELDS.public);
+    const result = await brandsService.findAll(query, BRAND_FIELDS.public, { includeDeleted: res.locals?.includeDeleted });
     return success(res, result.data.map(formatBrand), "Brands retrieved", 200, result.meta);
 });
 
@@ -36,20 +36,8 @@ export const index = catchAsync(async (req, res) => {
  */
 export const search = catchAsync(async (req, res) => {
 
-    const { q, limit = 20 } = req.query;
-
-    if (!q?.trim()) {
-        return success(res, [], "No search query provided");
-    }
-
-    const result =
-        await brandsService.search(q, parseInt(limit));
-
-    return success(
-        res,
-        result.data.map(formatBrand),
-        "Search results"
-    );
+    const result = await brandsService.search(req.query);
+    return success(res, result.data.map(formatBrand), "Search results", 200, result.meta);
 });
 
 /**
@@ -302,7 +290,7 @@ export const updatePopularity = catchAsync(async (req, res) => {
     if (typeof score !== "number" || score < 0) {
         throw new AppError(
             "Score must be a non-negative number",
-            400
+            422
         );
     }
 

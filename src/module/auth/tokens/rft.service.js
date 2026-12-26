@@ -33,7 +33,8 @@ export const revokeRefreshToken = async (refreshTokenJwt) => {
 
     await RefreshToken.findOneAndUpdate(
         { jti: payload.jti, revokedAt: null },
-        { revokedAt: new Date() }
+        { revokedAt: new Date() },
+        { runValidators: true }
     );
 };
 
@@ -42,7 +43,8 @@ export const revokeAllRefreshTokens = async (userId) => {
 
     await RefreshToken.updateMany(
         { userId, revokedAt: null },
-        { revokedAt: new Date() }
+        { revokedAt: new Date() },
+        { runValidators: true }
     );
 };
 

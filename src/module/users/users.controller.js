@@ -20,7 +20,7 @@ const formatUser = (user) => {
 ============================================================ */
 
 export const index = catchAsync(async (req, res) => {
-    const result = await userService.findAll(req.query, USER_FIELDS.public);
+    const result = await userService.findAll(req.query, USER_FIELDS.public, { includeDeleted: res.locals?.includeDeleted });
     return success(res, result.data.map(formatUser), "All users", 200, result.meta);
 });
 

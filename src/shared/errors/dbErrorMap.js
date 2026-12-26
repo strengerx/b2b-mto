@@ -26,7 +26,7 @@ export const mapDbError = (err) => {
         for (const key in err.errors) {
             errors[key] = err.errors[key].message;
         }
-        return new AppError('Validation failed', 400, ensureDetails(errors), {
+        return new AppError('Validation failed', 422, ensureDetails(errors), {
             code: 'ERR_VALIDATION',
             cause: err
         });

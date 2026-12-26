@@ -192,13 +192,11 @@ describe('Users Module - Edge Cases and Error Scenarios', () => {
     // ═══════════════════════════════════════════════════════════════
     describe('Pagination boundary conditions', () => {
         it('should handle page 0', () => {
-            const page = Math.max(Number(0) || 1, 1);
-            expect(page).toBe(1);
+            expect(() => new BaseService(null).buildOptions({ page: 0 })).toThrow();
         });
 
         it('should handle negative page number', () => {
-            const page = Math.max(Number(-5) || 1, 1);
-            expect(page).toBe(1);
+            expect(() => new BaseService(null).buildOptions({ page: -5 })).toThrow();
         });
 
         it('should handle very large page number', () => {
@@ -213,17 +211,16 @@ describe('Users Module - Edge Cases and Error Scenarios', () => {
 
         it('should handle limit 0', () => {
             const service = new BaseService(null);
-            expect(service.buildOptions({ limit: 0 }).limit).toBe(10);
+            expect(() => service.buildOptions({ limit: 0 })).toThrow();
+            expect(service.buildOptions().limit).toBe(20);
         });
 
         it('should handle negative limit', () => {
-            const limit = Math.min(Number(-10) || 10, 100);
-            expect(limit).toBe(-10); // Or should be defaulted to minimum
+            expect(() => new BaseService(null).buildOptions({ limit: -10 })).toThrow();
         });
 
         it('should handle limit exceeding max', () => {
-            const limit = Math.min(Number(200) || 10, 100);
-            expect(limit).toBe(100);
+            expect(() => new BaseService(null).buildOptions({ limit: 200 })).toThrow();
         });
 
         it('should handle single item', () => {

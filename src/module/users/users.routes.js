@@ -1,3 +1,4 @@
+import { deletedAccess } from "../../shared/middlewares/deletedAccess.js";
 import { Router } from "express";
 import * as usersController from "./users.controller.js";
 import { authenticate } from "../../shared/middlewares/authenticate.js";
@@ -9,7 +10,7 @@ import { ROLES } from "./users.constants.js";
 const router = Router();
 
 router
-    .get("/", authenticate, usersController.index)
+    .get("/", authenticate, deletedAccess, usersController.index)
     .post("/", validate(userSchema), usersController.store)
 
     // profile endpoints

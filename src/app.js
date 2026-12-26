@@ -1,3 +1,4 @@
+import { success } from "./shared/responses/apiResponse.js";
 import express from "express";
 import { TRUST_PROXY_HOPS } from "./config/env.js";
 import cors from "cors";
@@ -24,12 +25,7 @@ app.use(cookieParser());
 app.use(requestLogger);
 
 app.get("/", (req, res) => {
-    res.status(200).json({
-        status: "success", message: "It's working 😎", data: null, errors: null,
-        meta: {
-            timestamp: new Date().toISOString()
-        }
-    });
+    return success(res, null, "It's working 😎");
 });
 
 // CSRF token endpoint - will set CSRF cookie
@@ -41,12 +37,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.use("/api/v1", apiRoutes);
 
 app.get("/protected", authenticate, (req, res) => {
-    res.status(200).json({
-        status: "success", message: "Protected route accessed", data: { user: req.user }, errors: null,
-        meta: {
-            timestamp: new Date().toISOString()
-        }
-    });
+    return success(res, { user: req.user }, "Protected route accessed");
 });
 
 app.use((req, res, next) => { next(notFound(`Cannot ${req.method} ${req.originalUrl}`)); });

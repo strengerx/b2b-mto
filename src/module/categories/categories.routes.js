@@ -1,3 +1,4 @@
+import { deletedAccess } from "../../shared/middlewares/deletedAccess.js";
 import { Router } from "express";
 import * as categoryController from "./categories.controller.js";
 import { validate } from "../../shared/middlewares/validate.js";
@@ -30,7 +31,7 @@ const router = Router();
 router.get("/tree/full", categoryController.getFullTree);
 
 // List all categories with pagination
-router.get("/", categoryController.index);
+router.get("/", deletedAccess, categoryController.index);
 
 /**
  * ============================================================================

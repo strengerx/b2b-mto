@@ -4,7 +4,7 @@ import { notFound } from "../../shared/errors/httpErrors.js";
 import { productsService } from "./products.service.js";
 
 export const index = catchAsync(async (req, res) => {
-    const { data, meta } = await productsService.findAll(req.validated.query);
+    const { data, meta } = await productsService.findAll(req.validated.query, [], { includeDeleted: res.locals?.includeDeleted });
     return success(res, data, "Products retrieved", 200, meta);
 });
 

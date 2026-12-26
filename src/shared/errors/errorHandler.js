@@ -1,76 +1,33 @@
-import { ZodError } from "zod"
-import { sendResponse } from "../utils/response.js"
-import { mapDbError } from "./dbErrorMap.js"
-import AppError from "./AppError.js"
+import { ZodError } from 'zod';
+import { sendResponse } from '../utils/response.js';
+import { mapDbError } from './dbErrorMap.js';
+import AppError from './AppError.js';
 
-const errorHandler = (err, req, res, next) => {
-    if (res.headersSent) return next(err);
-    if (err.code === "EBADCSRFTOKEN") {
-        err = new AppError("Invalid CSRF token", 403, null, { code: "EBADCSRFTOKEN" });
+function normalize(err) {
+    if (err?.code === 'EBADCSRFTOKEN')
+        return new AppError('Invalid CSRF token', 403, null, { code: 'EBADCSRFTOKEN' });
+    if (err instanceof ZodError) {
+        const details = Object.create(null);
+        for (const issue of err.issues) details[issue.path.join('.') || 'request'] ??= issue.message;
+        return new AppError('Validation error', 422, details);
     }
-
-    // 1️⃣ Zod validation errors
-    if (err instanceof ZodError && Array.isArray(err.issues)) {
-        const details = {}
-
-        for (const e of err.issues) {
-            const field = e.path?.join(".") ?? "unknown"
-            if (!details[field]) {
-                details[field] = e.message
-            }
-        }
-
-        err = new AppError("Validation error", 400, details)
-    }
-
-    // 2️⃣ Database errors
-    err = mapDbError(err)
-
-    // 3️⃣ Ensure err is always an AppError. Preserve original error as `cause` and set a default code.
-    if (!(err instanceof AppError)) {
-        if (err instanceof Error) {
-            err = new AppError(err.message, err.statusCode || 500, null, { code: 'ERR_INTERNAL', cause: err })
-        } else {
-            err = new AppError("Unexpected error", 500, null, { code: 'ERR_INTERNAL', cause: err })
-        }
-    }
-
-    const statusCode = err.statusCode
-    const status = err.status
-
-    // 4️⃣ Operational errors
-    if (err.isOperational) {
-        return sendResponse({
-            res,
-            statusCode,
-            status,
-            message: err.message,
-            data: null,
-            errors: err.details ?? null,
-            code: err.code ?? null,
-            meta: {
-                path: req.originalUrl,
-                method: req.method
-            }
-        })
-    }
-
-    // 5️⃣ Programming / unknown errors
-    console.error("💥 CRITICAL ERROR:", err)
-
-    return sendResponse({
-        res,
-        statusCode: 500,
-        status: "error",
-        message: "Something went wrong. Please try again later.",
-        data: null,
-        errors: null,
-        code: err.code ?? 'ERR_INTERNAL',
-        meta: {
-            path: req.originalUrl,
-            method: req.method
-        }
-    })
+    if (err?.type === 'entity.parse.failed') return new AppError('Malformed JSON', 400);
+    if (err?.type === 'entity.too.large') return new AppError('Request body too large', 413);
+    if (['MongoServerSelectionError', 'MongooseServerSelectionError', 'MongoNetworkError'].includes(err?.name))
+        return new AppError('Database unavailable', 503);
+    const mapped = mapDbError(err);
+    if (mapped instanceof AppError && mapped.statusCode < 500) return mapped;
+    if (mapped instanceof AppError && mapped.statusCode === 503) return mapped;
+    console.error('Unexpected request error', err);
+    return new AppError('Something went wrong. Please try again later.', 500);
 }
 
-export default errorHandler
+export default function errorHandler(err, req, res, next) {
+    if (res.headersSent) return next(err);
+    const error = normalize(err);
+    return sendResponse({
+        res, statusCode: error.statusCode, status: error.status, message: error.message,
+        errors: error.details, code: error.code,
+        meta: { path: req.originalUrl, method: req.method }
+    });
+}

@@ -1,3 +1,4 @@
+import { sendResponse } from '../utils/response.js';
 import { randomUUID } from 'node:crypto';
 import { doubleCsrf } from 'csrf-csrf';
 import { baseCookieOptions } from '../../config/cookie.config.js';
@@ -23,7 +24,9 @@ const { doubleCsrfProtection, generateCsrfToken } = doubleCsrf({
 
 export function issueCsrfToken(req, res) {
     if (!req.cookies[binding]) resetCsrfSession(req, res);
-    res.set('Cache-Control', 'no-store').json({ csrfToken: generateCsrfToken(req, res) });
+    const data = { csrfToken: generateCsrfToken(req, res) };
+    res.set('Cache-Control', 'no-store');
+    return sendResponse({ res, data, aliases: data, message: 'CSRF token issued' });
 }
 
 export default doubleCsrfProtection;

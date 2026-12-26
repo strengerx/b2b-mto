@@ -1,3 +1,4 @@
+import { listQuery, booleanParam } from "../../shared/services/listQuery.js";
 import { z } from "zod";
 import {
     BRAND_CONSTRAINTS,
@@ -173,14 +174,10 @@ export const updateBrandSchema = {
  * Validation for query parameters
  */
 export const brandFilterSchema = {
-    query: z.object({
-        search: z.string().optional(),
-        country: z.string().optional(),
-        isFeatured: z.enum(["true", "false"]).optional(),
-        isVerified: z.enum(["true", "false"]).optional(),
-        showInHomepage: z.enum(["true", "false"]).optional(),
-        sortBy: z.string().optional(),
-        page: z.coerce.number().int().positive().default(1),
-        limit: z.coerce.number().int().positive().max(100).default(20)
-    }).strict()
+    query: listQuery(["name", "slug", "order", "createdAt", "updatedAt", "metrics.productCount", "metrics.popularityScore"], {
+        country: z.string().trim().min(1).max(80).optional(),
+        isFeatured: booleanParam.optional(),
+        isVerified: booleanParam.optional(),
+        showInHomepage: booleanParam.optional()
+    })
 };

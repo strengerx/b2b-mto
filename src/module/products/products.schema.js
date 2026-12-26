@@ -1,3 +1,4 @@
+import { listQuery } from "../../shared/services/listQuery.js";
 import { z } from "zod";
 import { PRODUCT_UNITS, FULFILLMENT_MODES } from "./products.constants.js";
 
@@ -26,13 +27,9 @@ export const updateProduct = {
     body: fields.partial().refine(body => Object.keys(body).length > 0, "Provide at least one product field")
 };
 export const listProducts = {
-    query: z.strictObject({
-        page: z.coerce.number().int().min(1).max(1000000).optional(),
-        limit: z.coerce.number().int().min(1).max(100).optional(),
-        search: z.string().trim().max(150).optional(),
+    query: listQuery(["name", "sku", "createdAt"], {
         categoryId: objectId.optional(),
         brandId: objectId.optional(),
-        fulfillment: z.enum(FULFILLMENT_MODES).optional(),
-        sort: z.enum(["name", "-name", "sku", "-sku", "createdAt", "-createdAt"]).optional()
+        fulfillment: z.enum(FULFILLMENT_MODES).optional()
     })
 };

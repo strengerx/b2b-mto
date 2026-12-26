@@ -36,15 +36,7 @@ it('BRD-001 implements popularity updates', () => {
     expect(brandsService.updatePopularityScore).toBeTypeOf('function');
 });
 
-it('BRD-002 filters brands by country', async () => {
-    const { body } = await api.get('/api/v1/brands').query({ country: 'IN' }).expect(200);
-    expect(body.data.map(b => b.name)).toEqual(['Alpha']);
-});
-
-it('BRD-003 sorts by the requested name rather than display order', async () => {
-    const { body } = await api.get('/api/v1/brands').query({ sortBy: 'name' }).expect(200);
-    expect(body.data.map(b => b.name)).toEqual(['Alpha', 'Beta']);
-});
+// BRD-002 and BRD-003 graduated to shared.contracts.test.js in Phase 2.
 
 it('CAT-003 refreshes child breadcrumbs on parent rename', async () => {
     const { data: parent } = await categoryService.create({ name: 'Original', slug: 'original' });

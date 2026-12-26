@@ -1,3 +1,4 @@
+import { listProducts } from "./products.schema.js";
 import { BaseService } from "../../shared/services/BaseService.js";
 import { badRequest } from "../../shared/errors/httpErrors.js";
 import Category from "../categories/categories.model.js";
@@ -15,31 +16,37 @@ async function adjustCounts(previous, current, session) {
 
         if (to) {
             const result = await model.updateOne(
-                { _id: to, deletedAt: null, "status.isActive": true },
-                { $inc: { "metrics.productCount": 1 } }, { session }
+                {
+                    _id: to, deletedAt: null, "status.isActive": true,
+                    $or: [
+                        { "metrics.productCount": { $exists: false } },
+                        { "metrics.productCount": { $gte: 0, $lt: Number.MAX_SAFE_INTEGER } }
+                    ]
+                },
+                { $inc: { "metrics.productCount": 1 } }, { session, runValidators: true }
             );
             if (!result.matchedCount) throw badRequest("Unknown or inactive " + field);
         }
         if (from) {
             await model.updateOne(
-                { _id: from, "metrics.productCount": { $gt: 0 } },
-                { $inc: { "metrics.productCount": -1 } }, { session }
+                { _id: from, deletedAt: null, "metrics.productCount": { $gte: 1 } },
+                { $inc: { "metrics.productCount": -1 } }, { session, runValidators: true }
             );
         }
     }
 }
 
 class ProductService extends BaseService {
-    findAll({ categoryId, brandId, fulfillment, ...query }) {
+    domainFilters({ categoryId, brandId, fulfillment }) {
         const filters = {};
         if (categoryId) filters.categoryId = categoryId;
         if (brandId) filters.brandId = brandId;
         if (fulfillment) filters.fulfillment = fulfillment;
-        return super.findAll({ ...query, customFilter: filters });
+        return filters;
     }
 
-    create(fields) {
-        return Product.db.transaction(async session => {
+    create(fields, options) {
+        return this.inTransaction(options, async session => {
             const product = new Product(fields);
             await adjustCounts(null, product, session);
             await product.save({ session });
@@ -47,8 +54,8 @@ class ProductService extends BaseService {
         });
     }
 
-    updateById(id, fields) {
-        return Product.db.transaction(async session => {
+    updateById(id, fields, options) {
+        return this.inTransaction(options, async session => {
             const product = await Product.findOne({ _id: id, deletedAt: null }).session(session);
             if (!product) return this.success(null);
             const previous = { categoryId: product.categoryId, brandId: product.brandId };
@@ -59,12 +66,9 @@ class ProductService extends BaseService {
         });
     }
 
-    setDeleted(id, deleted) {
-        return Product.db.transaction(async session => {
-            const product = await Product.findOneAndUpdate(
-                { _id: id, deletedAt: deleted ? null : { $ne: null } },
-                { $set: { deletedAt: deleted ? new Date() : null } }, { returnDocument: 'after', session }
-            );
+    setDeleted(id, deleted, options) {
+        return this.inTransaction(options, async session => {
+            const product = await this.transition(id, deleted, { session });
             if (!product) return this.success(null);
             if (!deleted && !product.categoryId) throw badRequest("A category is required to restore this product");
             await adjustCounts(deleted ? product : null, deleted ? null : product, session);
@@ -72,11 +76,12 @@ class ProductService extends BaseService {
         });
     }
 
-    deleteById(id) { return this.setDeleted(id, true); }
-    restoreById(id) { return this.setDeleted(id, false); }
+    deleteById(id, options) { return this.setDeleted(id, true, options); }
+    restoreById(id, options) { return this.setDeleted(id, false, options); }
 }
 
 export const productsService = new ProductService(Product, {
+    querySchema: listProducts.query,
     searchFields: ["sku", "name", "description"],
     softDelete: true,
     defaultSort: "-_id"

@@ -28,7 +28,7 @@ it('validates catalog writes, persists changes, and hides deleted products from 
 
     await api.post(path).send(item).expect(401);
     await api.post(path).set('Authorization', client).send(item).expect(403);
-    await api.post(path).set('Authorization', admin).send({ sku: 'missing-name' }).expect(400);
+    await api.post(path).set('Authorization', admin).send({ sku: 'missing-name' }).expect(422);
     const result = await api.post(path).set('Authorization', admin).send(item).expect(201);
     expect(result.body.data).toMatchObject({ sku: 'PART-01', name: 'Brass hinge' });
     await api.post(path).set('Authorization', admin).send(item).expect(409);
@@ -59,7 +59,7 @@ it('validates catalog writes, persists changes, and hides deleted products from 
     expect((await Category.findById(nextCategory.id)).metrics.productCount).toBe(0);
     await api.post(target + '/restore').set('Authorization', client).expect(403);
     await api.post(target + '/restore').set('Authorization', admin).expect(200);
-    await api.post(target + '/restore').set('Authorization', admin).expect(404);
+    await api.post(target + '/restore').set('Authorization', admin).expect(409);
     await api.get(target).expect(200);
     expect((await Category.findById(nextCategory.id)).metrics.productCount).toBe(1);
 });

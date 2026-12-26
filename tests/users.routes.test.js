@@ -74,7 +74,7 @@ describe('Users Routes', () => {
                 .set('Authorization', adminAuthorization)
                 .expect(200);
 
-            expect(userService.findAll).toHaveBeenCalledWith({ page: '2', limit: '5' }, USER_FIELDS.public);
+            expect(userService.findAll).toHaveBeenCalledWith({ page: '2', limit: '5' }, USER_FIELDS.public, { includeDeleted: undefined });
         });
 
         it('should support search query', async () => {
@@ -88,7 +88,7 @@ describe('Users Routes', () => {
                 .set('Authorization', adminAuthorization)
                 .expect(200);
 
-            expect(userService.findAll).toHaveBeenCalledWith({ search: 'john' }, USER_FIELDS.public);
+            expect(userService.findAll).toHaveBeenCalledWith({ search: 'john' }, USER_FIELDS.public, { includeDeleted: undefined });
         });
 
         it('should work for both admin and client users', async () => {
@@ -162,19 +162,19 @@ describe('Users Routes', () => {
             expect(response.body.status).toBe('success');
         });
 
-        it('should return 400 for missing name', async () => {
+        it('should return 422 for missing name', async () => {
             const response = await request(app)
                 .post('/users')
                 .send({
                     email: 'john@example.com',
                     password: 'SecurePass123'
                 })
-                .expect(400);
+                .expect(422);
 
             expect(response.body.errors).toHaveProperty('name');
         });
 
-        it('should return 400 for invalid email', async () => {
+        it('should return 422 for invalid email', async () => {
             const response = await request(app)
                 .post('/users')
                 .send({
@@ -182,12 +182,12 @@ describe('Users Routes', () => {
                     email: 'not-an-email',
                     password: 'SecurePass123'
                 })
-                .expect(400);
+                .expect(422);
 
             expect(response.body.errors).toHaveProperty('email');
         });
 
-        it('should return 400 for weak password', async () => {
+        it('should return 422 for weak password', async () => {
             const response = await request(app)
                 .post('/users')
                 .send({
@@ -195,12 +195,12 @@ describe('Users Routes', () => {
                     email: 'john@example.com',
                     password: 'weak'
                 })
-                .expect(400);
+                .expect(422);
 
             expect(response.body.errors).toHaveProperty('password');
         });
 
-        it('should return 400 for name too short', async () => {
+        it('should return 422 for name too short', async () => {
             const response = await request(app)
                 .post('/users')
                 .send({
@@ -208,7 +208,7 @@ describe('Users Routes', () => {
                     email: 'john@example.com',
                     password: 'SecurePass123'
                 })
-                .expect(400);
+                .expect(422);
 
             expect(response.body.errors).toHaveProperty('name');
         });
@@ -659,7 +659,7 @@ describe('Users Routes', () => {
                     email: 'invalid.email', // Missing @
                     password: 'SecurePass123'
                 })
-                .expect(400);
+                .expect(422);
 
             expect(response.body.errors).toHaveProperty('email');
         });
@@ -672,7 +672,7 @@ describe('Users Routes', () => {
                     email: 'john@example.com',
                     password: 'onlysmall' // No uppercase or number
                 })
-                .expect(400);
+                .expect(422);
 
             expect(response.body.errors).toHaveProperty('password');
         });
@@ -685,7 +685,7 @@ describe('Users Routes', () => {
                     email: 'john@example.com',
                     password: 'SecurePass123'
                 })
-                .expect(400);
+                .expect(422);
 
             expect(response.body.errors).toHaveProperty('name');
         });

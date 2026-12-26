@@ -1,3 +1,6 @@
+import { z } from "zod";
+import { listQuery } from "../../shared/services/listQuery.js";
+import { ROLES } from "./users.constants.js";
 import { BaseService } from "../../shared/services/BaseService.js";
 import { User } from "./users.model.js";
 import { AppError } from "../../shared/errors/AppError.js";
@@ -6,6 +9,9 @@ export default class UserService extends BaseService {
 
     constructor() {
         super(User, {
+            querySchema: listQuery(["name", "email", "role", "createdAt", "updatedAt"], {
+                role: z.enum(Object.values(ROLES)).optional()
+            }),
             searchFields: ["name", "email"],
             softDelete: true,
             defaultSort: "-createdAt"
@@ -15,6 +21,10 @@ export default class UserService extends BaseService {
     /* ============================================================
         FIND BY EMAIL (LOGIN)
     ============================================================ */
+
+    domainFilters({ role }) {
+        return role ? { role } : {};
+    }
 
     async findByEmail(email, options = {}) {
 
@@ -27,7 +37,7 @@ export default class UserService extends BaseService {
         }
 
         const user =
-            await this.model.findOne(filter);
+            await this.model.findOne(filter).session(options.session ?? null);
 
         return this.success(user);
     }
@@ -37,17 +47,18 @@ export default class UserService extends BaseService {
         (Triggers mongoose pre-save hashing)
     ============================================================ */
 
-    async changePassword(userId, newPassword) {
+    async changePassword(userId, newPassword, { session = null } = {}) {
 
         const user =
-            await this.model.findById(userId);
+            await this.model.findOne({ _id: userId, deletedAt: null }).session(session);
 
         if (!user)
             return this.success(null);
 
         user.password = newPassword;
 
-        await user.save(); // triggers hashing middleware
+        user.$where = { deletedAt: null };
+        await user.save({ session }); // triggers hashing middleware
 
         return this.success(user);
     }
@@ -56,12 +67,12 @@ export default class UserService extends BaseService {
         ACTIVATE / DEACTIVATE USER
     ============================================================ */
 
-    async setActiveStatus(userId, isActive) {
+    async setActiveStatus(userId, isActive, options) {
 
         const updated =
             await this.updateAtomic(
                 userId,
-                { isActive }
+                { isActive }, options
             );
 
         return this.success(updated);
@@ -71,22 +82,19 @@ export default class UserService extends BaseService {
         FIND USERS BY ROLE
     ============================================================ */
 
-    async findByRole(role, query = {}) {
+    async findByRole(role, query = {}, options) {
 
-        const safeQuery =
-            this.mergeQuery(query, { role });
-
-        return this.findAll(safeQuery);
+        return this.findAll({ ...query, role }, [], options);
     }
 
     /* ============================================================
         SAFE DELETE OVERRIDE
     ============================================================ */
 
-    async deleteById(userId) {
+    async deleteById(userId, options = {}) {
 
         const user =
-            await this.model.findById(userId);
+            await this.model.findById(userId).session(options.session ?? null);
 
         if (!user)
             return this.success(null);
@@ -99,7 +107,7 @@ export default class UserService extends BaseService {
             );
         }
 
-        return super.deleteById(userId);
+        return super.deleteById(userId, options);
     }
 }
 

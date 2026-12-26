@@ -71,7 +71,7 @@ describe('Users Controller', () => {
 
             expect(userService.findAll).toHaveBeenCalledWith(
                 expect.objectContaining({ page: 1, limit: 10 }),
-                expect.any(Array)
+                expect.any(Array), { includeDeleted: undefined }
             );
 
             expect(res.status).toHaveBeenCalledWith(200);
@@ -98,7 +98,7 @@ describe('Users Controller', () => {
 
             expect(userService.findAll).toHaveBeenCalledWith(
                 expect.objectContaining({ page: 2, limit: 5, search: 'John' }),
-                expect.any(Array)
+                expect.any(Array), { includeDeleted: undefined }
             );
             expect(res.status).toHaveBeenCalledWith(200);
 
@@ -112,6 +112,7 @@ describe('Users Controller', () => {
         it('should include deleted users when specified', async () => {
             const { req, res } = createMockReqRes();
             req.query = { includeDeleted: true };
+            res.locals = { includeDeleted: true };
 
             userService.findAll.mockResolvedValue({
                 data: [],
@@ -122,7 +123,7 @@ describe('Users Controller', () => {
 
             expect(userService.findAll).toHaveBeenCalledWith(
                 expect.objectContaining({ includeDeleted: true }),
-                expect.any(Array)
+                expect.any(Array), { includeDeleted: true }
             );
         });
 

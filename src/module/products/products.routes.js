@@ -1,3 +1,4 @@
+import { deletedAccess } from "../../shared/middlewares/deletedAccess.js";
 import { Router } from "express";
 import { authenticate } from "../../shared/middlewares/authenticate.js";
 import authorize from "../../shared/middlewares/authorize.js";
@@ -10,7 +11,7 @@ const router = Router();
 const admin = [authenticate, authorize([ROLES.ADMIN])];
 
 router
-    .get("/", validate(listProducts), productsController.index)
+    .get("/", deletedAccess, validate(listProducts), productsController.index)
     .post("/", admin, validate(createProduct), productsController.store)
     .get("/:id", productsController.show)
     .patch("/:id", admin, validate(updateProduct), productsController.update)
