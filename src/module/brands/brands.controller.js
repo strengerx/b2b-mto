@@ -133,20 +133,14 @@ export const getTop = catchAsync(async (req, res) => {
  */
 export const show = catchAsync(async (req, res) => {
 
-    const result =
-        await brandsService.findById(req.validated.params.id, { includeDeleted: res.locals?.includeDeleted });
+    const { id } = req.validated.params;
+    const includeDeleted = res.locals.includeDeleted;
+    const brand = includeDeleted || req.method === "HEAD"
+        ? (await brandsService.findById(id, { includeDeleted })).data
+        : await brandsService.incrementViews(id);
 
-    if (!result.data) {
-        throw new AppError("Brand not found", 404);
-    }
-
-    if (!res.locals.includeDeleted) await brandsService.incrementViews(req.validated.params.id);
-
-    return success(
-        res,
-        formatBrand(result.data),
-        "Brand details retrieved"
-    );
+    if (!brand) throw new AppError("Brand not found", 404);
+    return success(res, formatBrand(brand), "Brand details retrieved");
 });
 
 /* ============================================================
@@ -285,24 +279,9 @@ export const unverifyBrand = catchAsync(async (req, res) => {
  */
 export const updatePopularity = catchAsync(async (req, res) => {
 
-    const { score } = req.validated.body;
-
-
-    const result =
-        await brandsService.updatePopularityScore(
-            req.validated.params.id,
-            score
-        );
-
-    if (!result.data)
-        throw new AppError("Brand not found", 404);
-
-    return success(
-        res,
-        pickFields(
-            result.data.toObject(),
-            ["_id", "name", "metrics"]
-        ),
-        "Popularity score updated"
+    const result = await brandsService.updatePopularityScore(
+        req.validated.params.id, req.validated.body.score, { updatedBy: req.user.id }
     );
+    if (!result.data) throw new AppError("Brand not found", 404);
+    return success(res, formatBrand(result.data), "Popularity score updated");
 });

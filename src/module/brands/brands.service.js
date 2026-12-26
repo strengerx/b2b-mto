@@ -1,4 +1,7 @@
-import { brandFilterSchema } from "./brands.schema.js";
+import { Product } from "../products/products.model.js";
+import { conflict } from "../../shared/errors/httpErrors.js";
+import { objectId } from "../../shared/middlewares/validate.js";
+import { brandFilterSchema, popularityScore } from "./brands.schema.js";
 import { BaseService } from "../../shared/services/BaseService.js";
 import Brand from "./brands.model.js";
 
@@ -29,15 +32,15 @@ export default class BrandsService extends BaseService {
 
     getFeatured(query) {
         return this.findAll(query, ["name", "slug", "logo", "description", "metrics"],
-            { filter: { isFeatured: true } });
+            { filter: { $and: [{ isFeatured: true }] } });
     }
 
     getVerified(query) {
-        return this.findAll(query, [], { filter: { "status.isVerified": true } });
+        return this.findAll(query, [], { filter: { $and: [{ "status.isVerified": true }] } });
     }
 
     getByCountry(country, query) {
-        return this.findAll({ ...query, country });
+        return this.findAll(query, [], { filter: { $and: [{ country }] } });
     }
 
     getTopByProductCount(query) {
@@ -52,8 +55,7 @@ export default class BrandsService extends BaseService {
         });
     }
 
-    search({ q, ...query } = {}) {
-        const { search } = this.querySchema.parse({ search: q });
+    search({ q, search = q, ...query } = {}) {
         const filter = search ? { $text: { $search: search } } : { _id: null };
         return this.findAll(query, ["name", "slug", "logo", "description"], {
             filter,
@@ -80,8 +82,39 @@ export default class BrandsService extends BaseService {
         return this.updateAtomic(id, { $inc: { "metrics.productCount": value } }, options);
     }
 
-    incrementViews(id, options) {
-        return this.updateAtomic(id, { $inc: { "metrics.totalViews": 1 } }, options);
+    async updatePopularityScore(id, score, { updatedBy, session = null } = {}) {
+        const patch = { "metrics.popularityScore": popularityScore.parse(score) };
+        if (updatedBy) patch.updatedBy = objectId.parse(String(updatedBy));
+        const brand = await Brand.findOneAndUpdate(
+            { _id: objectId.parse(String(id)), deletedAt: null, ...this.defaultFilter },
+            { $set: patch }, { session, runValidators: true, returnDocument: "after" }
+        );
+        return this.success(brand);
+    }
+
+    async incrementViews(id, { session = null } = {}) {
+        // Gate the increment and return the resulting document in one operation.
+        // A view is not an edit and must not make an old brand trend.
+        const eligible = { _id: id, deletedAt: null, ...this.defaultFilter };
+        const brand = await Brand.findOneAndUpdate({
+            ...eligible,
+            $or: [
+                { "metrics.totalViews": { $exists: false } },
+                { "metrics.totalViews": { $gte: 0, $lt: Number.MAX_SAFE_INTEGER } }
+            ]
+        }, { $inc: { "metrics.totalViews": 1 } }, { session, timestamps: false, returnDocument: "after" });
+        if (!brand && await Brand.exists(eligible).session(session)) throw conflict("Invalid brand view counter");
+        return brand;
+    }
+
+    deleteById(id, options) {
+        return this.inTransaction(options, async session => {
+            // Product assignments update this same brand inside their transaction.
+            // A concurrent assignment therefore conflicts and retries on fresh data.
+            if (await Product.exists({ brandId: id, deletedAt: null }).session(session))
+                throw conflict("Reassign products before deleting this brand");
+            return super.deleteById(id, { session });
+        });
     }
 }
 

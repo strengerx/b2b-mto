@@ -1,3 +1,4 @@
+import { BRAND_CONSTRAINTS } from "./brands.constants.js";
 import { createModel } from "../../shared/db/baseModel.js";
 import { softDeletePlugin } from "../../shared/db/plugins/softDelete.plugin.js";
 
@@ -87,6 +88,8 @@ const brandsSchema = {
 
         popularityScore: {
             type: Number,
+            min: 0,
+            max: BRAND_CONSTRAINTS.MAX_POPULARITY,
             default: 0,
             index: true
         },

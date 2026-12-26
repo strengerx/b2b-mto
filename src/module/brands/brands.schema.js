@@ -2,7 +2,7 @@ import { nonEmpty } from "../../shared/middlewares/validate.js";
 import { listQuery, booleanParam } from "../../shared/services/listQuery.js";
 import { z } from "zod";
 import {
-    BRAND_CONSTRAINTS,
+    BRAND_CONSTRAINTS, BRAND_SORT_ALIASES,
 } from "./brands.constants.js";
 
 // Reusable HTTP(S) URL validator
@@ -73,7 +73,7 @@ export const createBrandSchema = {
             .string()
             .trim()
             .min(2)
-            .max(3)
+            .max(80)
             .optional(),
 
         foundedYear: z
@@ -122,19 +122,41 @@ export const updateBrandSchema = {
  * Brand Filter & Search Schema
  * Validation for query parameters
  */
-export const brandFilterSchema = {
-    query: listQuery(["name", "slug", "order", "createdAt", "updatedAt", "metrics.productCount", "metrics.popularityScore"], {
-        country: z.string().trim().min(1).max(80).optional(),
+const country = z.string().trim().min(1).max(80);
+const sorts = ["name", "slug", "order", "createdAt", "updatedAt",
+    ...Object.keys(BRAND_SORT_ALIASES), ...Object.values(BRAND_SORT_ALIASES)];
+
+function brandQuery({ ranked = false, text = false, preview = false } = {}) {
+    return listQuery(sorts, {
+        country: country.optional(),
         isFeatured: booleanParam.optional(),
         isVerified: booleanParam.optional(),
-        showInHomepage: booleanParam.optional()
-    })
-};
+        showInHomepage: booleanParam.optional(),
+        showOnHomepage: booleanParam.optional(),
+        ...(text && { q: z.string().trim().max(150).optional() })
+    }).refine(q => q.showInHomepage === undefined || q.showOnHomepage === undefined, {
+        path: ["showOnHomepage"], message: "Use only one homepage filter"
+    }).refine(q => !ranked || !(q.sort || q.sortBy || q.sortOrder), {
+        path: ["sort"], message: "This endpoint has a fixed ranking"
+    }).refine(q => preview || !q.includeDeleted, {
+        path: ["includeDeleted"], message: "Previews require the primary list"
+    }).refine(q => !text || q.q === undefined || q.search === undefined, {
+        path: ["q"], message: "Use q or search, not both"
+    }).transform(({ showOnHomepage, ...query }) => {
+        if (showOnHomepage !== undefined) query.showInHomepage = showOnHomepage;
+        if (query.sortBy) query.sortBy = BRAND_SORT_ALIASES[query.sortBy] ?? query.sortBy;
+        if (query.sort) {
+            const field = query.sort.replace(/^-/, "");
+            if (BRAND_SORT_ALIASES[field]) query.sort = query.sort.replace(field, BRAND_SORT_ALIASES[field]);
+        }
+        return query;
+    });
+}
 
-export const brandSearch = {
-    query: listQuery(["name"], { q: z.string().trim().max(150).optional() })
-};
-export const brandCountry = {
-    ...brandFilterSchema, params: z.strictObject({ country: z.string().trim().min(1).max(80) })
-};
-export const brandPopularity = { body: z.strictObject({ score: z.number().nonnegative() }) };
+export const brandFilterSchema = { query: brandQuery({ preview: true }) };
+export const publicBrands = { query: brandQuery() };
+export const rankedBrands = { query: brandQuery({ ranked: true }) };
+export const brandSearch = { query: brandQuery({ ranked: true, text: true }) };
+export const brandCountry = { ...publicBrands, params: z.strictObject({ country }) };
+export const popularityScore = z.number().min(0).max(BRAND_CONSTRAINTS.MAX_POPULARITY);
+export const brandPopularity = { body: z.strictObject({ score: popularityScore }) };

@@ -38,7 +38,8 @@ export const BRAND_FIELDS = Object.freeze({
         "order",
         "isFeatured",
         "showInHomepage",
-        "seo"
+        "seo",
+        "status"
     ],
 
     update: [
@@ -85,23 +86,10 @@ export const BRAND_FIELDS = Object.freeze({
     ]
 });
 
-// Brand verification statuses
-export const BRAND_VERIFICATION_STATUS = Object.freeze({
-    UNVERIFIED: "unverified",
-    PENDING: "pending",
-    VERIFIED: "verified",
-    SUSPENDED: "suspended"
-});
-
-// Sorting options
-export const BRAND_SORT_OPTIONS = Object.freeze({
-    NEWEST: "-createdAt",
-    OLDEST: "createdAt",
-    POPULAR: "-metrics.productCount",
-    FEATURED: "-metrics.popularityScore",
-    NAME_ASC: "name",
-    NAME_DESC: "-name",
-    TRENDING: "-updateAt"
+// Public sort aliases map to the same fields as the legacy dotted names.
+export const BRAND_SORT_ALIASES = Object.freeze({
+    popularityScore: "metrics.popularityScore",
+    productCount: "metrics.productCount"
 });
 
 // Min/Max constraints
@@ -112,5 +100,6 @@ export const BRAND_CONSTRAINTS = Object.freeze({
     MAX_DESCRIPTION_LENGTH: 1000,
     MIN_FOUNDED_YEAR: 1800,
     MAX_FOUNDED_YEAR: new Date().getFullYear(),
-    MAX_LABELS: 10
+    MAX_LABELS: 10,
+    MAX_POPULARITY: 100
 });

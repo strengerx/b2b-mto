@@ -5,7 +5,7 @@ import { validate, resource, preview } from "../../shared/middlewares/validate.j
 import {
     createBrandSchema,
     updateBrandSchema,
-    brandFilterSchema, brandSearch, brandCountry, brandPopularity,
+    brandFilterSchema, publicBrands, rankedBrands, brandSearch, brandCountry, brandPopularity,
 } from "./brands.schema.js";
 import { authenticate } from "../../shared/middlewares/authenticate.js";
 import authorize from "../../shared/middlewares/authorize.js";
@@ -38,16 +38,16 @@ router.get("/", validate(brandFilterSchema), deletedAccess, brandsController.ind
 router.get("/search", validate(brandSearch), brandsController.search);
 
 // Get featured brands
-router.get("/featured", validate(brandFilterSchema), brandsController.getFeatured);
+router.get("/featured", validate(publicBrands), brandsController.getFeatured);
 
 // Get verified brands
-router.get("/verified", validate(brandFilterSchema), brandsController.getVerified);
+router.get("/verified", validate(publicBrands), brandsController.getVerified);
 
 // Get trending brands
-router.get("/trending", validate(brandFilterSchema), brandsController.getTrending);
+router.get("/trending", validate(rankedBrands), brandsController.getTrending);
 
 // Get top brands by product count
-router.get("/top", validate(brandFilterSchema), brandsController.getTop);
+router.get("/top", validate(rankedBrands), brandsController.getTop);
 
 // Get brands by country
 router.get("/country/:country", validate(brandCountry), brandsController.getByCountry);
