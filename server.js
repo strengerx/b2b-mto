@@ -7,9 +7,12 @@ import { connectDB } from './src/config/mongoose.js';
 import { logger } from './src/config/logger.js';
 import { shutdownHandler } from './src/shutdown.js';
 
+let stage = 'database';
 try {
     await connectDB();
+    stage = 'account_indexes';
     await ensureAccountIndexes();
+    stage = 'listen';
     const server = http.createServer(app);
     const shutdown = shutdownHandler(server);
     server.listen(PORT);
@@ -22,7 +25,10 @@ try {
         });
     }
     logger.info('server.listening', { port: PORT, environment: NODE_ENV });
-} catch {
-    logger.error('server.startup_failed');
+} catch (error) {
+    // Driver messages can contain connection strings; log only known error codes.
+    const code = ['EADDRINUSE', 'EACCES', 'EADDRNOTAVAIL', 'ECONNREFUSED'].includes(error?.code)
+        || Number.isInteger(error?.code) ? error.code : 'UNKNOWN';
+    logger.error('server.startup_failed', { stage, code, ...(stage === 'listen' && { port: PORT }) });
     process.exit(1);
 }

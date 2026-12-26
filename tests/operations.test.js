@@ -68,6 +68,28 @@ it('OPS-08 enforces a hard stop for a stalled drain', async () => {
     expect(server.closeAllConnections).toHaveBeenCalledOnce();
 });
 
+it('identifies a port conflict without logging credentials or driver messages', async () => {
+    const occupied = createServer().listen(0);
+    await once(occupied, 'listening');
+    const port = occupied.address().port;
+    const uri = new URL(inject('testMongoUri'));
+    uri.pathname = '/' + mongoose.connection.name;
+    const child = fork('server.js', [], { silent: true, execArgv: [],
+        env: { ...process.env, PORT: String(port), MONGO_URI: uri.href } });
+    let output = '';
+    child.stderr.on('data', data => { output += data; });
+    try {
+        expect((await once(child, 'close'))[0]).toBe(1);
+        expect(JSON.parse(output)).toMatchObject({
+            event: 'server.startup_failed', stage: 'listen', code: 'EADDRINUSE', port
+        });
+        expect(output).not.toContain(uri.href);
+    } finally {
+        occupied.close();
+        if (child.exitCode === null) child.kill();
+    }
+});
+
 it('OPS-01/08 starts the real bootstrap, serves probes and exits cleanly', async () => {
     const socket = createServer().listen(0, '127.0.0.1');
     await once(socket, 'listening');
