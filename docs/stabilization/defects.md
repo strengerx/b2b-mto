@@ -20,10 +20,10 @@ PRD-001 | Association lifecycle | P0 | Closed Phase 6 - e7b50a3; see [verificati
 PRD-002 | Counter reconciliation | P1 | Closed Phase 6 - e7b50a3; see [verification](phase-06.md#verification-record)
 PRD-003 | Catalog integration coverage | P1 | Closed Phase 6 - e7b50a3; see [verification](phase-06.md#verification-record)
 USR-001 | Missing update validation | P0 | Closed Phase 3 - 81d3c55; see [verification](phase-03.md#verification-record)
-USR-002 | Missing account endpoints | P1 | Open
+USR-002 | Missing account endpoints | P1 | Closed Phase 7 - fe31a2f; see [verification](phase-07.md#verification-record)
 USR-003 | Invalid role reference | P0 | Closed Phase 3 - 81d3c55; see [verification](phase-03.md#verification-record)
-AUTH-001 | Account recovery | P1 | Open
-AUTH-002 | Email verification | P1 | Open
+AUTH-001 | Account recovery | P1 | Closed Phase 7 - fe31a2f; see [verification](phase-07.md#verification-record)
+AUTH-002 | Email verification | P1 | Closed Phase 7 - fe31a2f; see [verification](phase-07.md#verification-record)
 BASE-001 | Delete and restore consistency | P0 | Closed Phase 2 - 6e1767d; see [verification](phase-02.md#verification-record)
 BASE-002 | Update validation | P0 | Closed Phase 2 - 6e1767d; see [verification](phase-02.md#verification-record)
 BASE-003 | Response and query contracts | P1 | Closed Phase 2 - 6e1767d; see [verification](phase-02.md#verification-record)

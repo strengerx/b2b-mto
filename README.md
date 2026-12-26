@@ -98,6 +98,30 @@ Boolean filters accept `true` or `false`.
 - Each successful public detail GET increments `metrics.totalViews` atomically and returns the new value without changing `updatedAt`. This counts requests, not unique visitors. HEAD, lists, searches, failed lookups and explicit admin previews do not count.
 - Deletion needs a transaction-capable MongoDB deployment. Any non-deleted product referencing the brand blocks deletion with 409, even if hidden. Reassign it, set its `brandId` to null, or soft-delete it first. Restoration preserves the previous active and verification flags. No database migration is required.
 
+### Accounts and recovery (Phase 7)
+
+Paths below are relative to `/api/v1`. Send JSON. Registration and a changed email require verification. An eligible account is active, not deleted and verified. A deleted account restores **inactive**; activation does not bypass verification.
+
+| Request | Who | Body and behavior |
+|---|---|---|
+| POST /users | Public | name, email, password. Creates a pending CLIENT and sends a verification link. |
+| GET or PATCH /users/me | Signed in | PATCH allows name and email only. An email change ends existing sessions. |
+| PATCH /users/me/password | Signed in | currentPassword, newPassword, confirmPassword. Sign in again after success. |
+| PATCH /users/:id | ADMIN | name, email or role. Roles: CLIENT, STAFF, MANAGER, ADMIN. No self-role changes. |
+| PATCH /users/:id/activate or /deactivate | ADMIN | No body. Repeat transitions return 409. Pending users receive a new link when activated. |
+| DELETE /users/:id or POST /users/:id/restore | ADMIN | No body. Soft deletion disables access. Restore separately, then activate. |
+| POST /auth/forgot-password or /auth/resend-verification | Public | email. Same 200 response for eligible and unknown accounts. Request a fresh link if delivery fails. |
+| POST /auth/reset-password | Reset link | token, newPassword, confirmPassword. Reset links expire after 30 minutes. |
+| POST /auth/verify-email | Verification link | token. Verification links expire after 24 hours. |
+
+New passwords require at least eight characters, uppercase, lowercase and a digit, with a 72-byte UTF-8 limit for bcrypt. Password changes and resets send a notification. Registration and account links are rate limited. Link requests and verification require no session cookie. Open the emailed link and confirm on the built-in page; simply visiting it does not consume it. Do not put tokens in query parameters.
+
+**Session policy:** Keep the bearer access token in memory. Logout revokes the current refresh session and clears its cookie; discard the access token on the client. An already issued bearer remains usable until its expiry unless the account changes. Password change/reset, email change/verification, role change, activation, deactivation, deletion and restoration advance the account session version and revoke refresh sessions and outstanding links. Older tokens do not regain access on reactivation. Name-only updates preserve sessions. The last eligible ADMIN cannot be demoted, disabled, deleted or made pending.
+
+**Rollout:** Existing users without emailVerified are treated as verified, and missing token/account versions as zero. No bulk migration or mass logout is necessary. New registrations explicitly start unverified. Verify an eligible administrator exists before rollout. The server creates the account_actions digest, user and expiry indexes at startup; allow index creation and transactions. Only token digests are stored in MongoDB. Expiry is enforced even before TTL cleanup.
+
+**Mail configuration:** Production requires PUBLIC_ORIGIN (the exact HTTPS origin serving this API and /account/, no trailing slash), RESEND_API_KEY and MAIL_FROM (a verified sender address). Route /account/ and its static assets to this server. The backend uses the [Resend email API](https://resend.com/docs/api-reference/emails/send-email). The configured origin is allowed for same-origin form submissions. Delivery failures log a generic warning without link data; there is no automatic retry queue. Development without provider settings writes messages to the ignored .local-mail/ directory and defaults to http://localhost:PORT. Treat these files as sensitive and remove them after use. Tests use an in-memory mailbox.
+
 ### Cookie sessions
 
 After login, keep the refresh cookie and request `GET /api/v1/csrf-token`. Keep the cookie from that response too, and send the returned `csrfToken` as the `X-CSRF-Token` header on both `POST /api/v1/auth/refresh` and `POST /api/v1/auth/logout`. Cross-origin browser clients must use `credentials: "include"` on these requests and on login. A missing or invalid CSRF token returns `403` with code `EBADCSRFTOKEN`.
@@ -144,7 +168,7 @@ Check and dry-run are read-only. The report compares stored counts with direct a
 
 ### Access and validation (Phase 3)
 
-- Send only documented parameters and fields. Unknown keys, invalid IDs, invalid booleans, empty patches and attempts to set managed fields return 422. Send no application payload on refresh, logout, delete, restore or verification. Website and social links must use HTTP(S).
+- Send only documented parameters and fields. Unknown keys, invalid IDs, invalid booleans, empty patches and attempts to set managed fields return 422. Send no application payload on refresh, logout, delete, brand verification or user/brand restore. Product restore accepts optional association replacements; email verification requires a token. Website and social links must use HTTP(S).
 - Registration creates a client. ADMIN alone can browse the user directory, manage accounts by ID, write catalog records and run administrative operations. CLIENT, STAFF and MANAGER can read and change their own name and email. Sending a role in registration or a profile patch now rejects the whole request.
 - Public catalog lists and details exclude inactive and deleted records. Categories must have a visible path to a root. Products require a visible category and, if assigned, a visible brand. An unbranded product is allowed. These checks apply before pagination and totals.
 - For administrative previews, use `includeDeleted=true` on primary lists or single-record GETs by ID. This includes inactive and deleted catalog records without changing response fields. Normal reads, including those by admins, still use public visibility. Specialized catalog lookups are public views only.
@@ -228,6 +252,8 @@ npm run dev
 
 ### Production
 
+Configure the [account mail and origin settings](#accounts-and-recovery-phase-7) before starting.
+
 ```bash
 npm start
 ```
@@ -288,7 +314,6 @@ Before deploying to production, review all security configuration for your deplo
 - Add CI for linting, tests, dependency/security checks, and builds
 - Add Docker/production deployment documentation
 - Add database indexes and query-performance guidance
-- Document authentication/session lifecycle and token storage strategy
 - Add OpenAPI examples for every public endpoint
 - Add health/readiness endpoints for production orchestration
 
