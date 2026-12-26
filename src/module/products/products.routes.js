@@ -1,13 +1,20 @@
 import { Router } from "express";
-import * as productsController from "./products.controller.js"
+import { authenticate } from "../../shared/middlewares/authenticate.js";
+import authorize from "../../shared/middlewares/authorize.js";
+import { validate } from "../../shared/middlewares/validate.js";
+import { ROLES } from "../users/users.constants.js";
+import { createProduct, listProducts, updateProduct } from "./products.schema.js";
+import * as productsController from "./products.controller.js";
 
 const router = Router();
+const admin = [authenticate, authorize([ROLES.ADMIN])];
 
 router
-    .get("/", productsController.index)
-    .post("/", productsController.store)
+    .get("/", validate(listProducts), productsController.index)
+    .post("/", admin, validate(createProduct), productsController.store)
     .get("/:id", productsController.show)
-    .patch("/:id", productsController.update)
-    .delete("/:id", productsController.destroy);
+    .patch("/:id", admin, validate(updateProduct), productsController.update)
+    .delete("/:id", admin, productsController.destroy)
+    .post("/:id/restore", admin, productsController.restore);
 
-export default { basePath: "/products", routes: router }
+export default { basePath: "/products", routes: router };

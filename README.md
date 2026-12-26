@@ -67,7 +67,7 @@ The API is mounted under `/api/v1`.
 | Auth | Authentication and authorization flows |
 | Users | User/account management |
 | Categories | Product category management |
-| Products | Placeholder routes; product CRUD is not implemented |
+| Products | Public catalog reads and admin-only product creation, updates, and soft deletion |
 | Brands | Brand management |
 
 A health-style root endpoint is available at `/`. Swagger UI is exposed at `/api-docs`, and a CSRF token endpoint is available at `/api/v1/csrf-token`.
@@ -79,6 +79,24 @@ After login, keep the refresh cookie and request `GET /api/v1/csrf-token`. Keep 
 Refresh rotates the token atomically. Send only one refresh request at a time per session: reusing a refresh token revokes the account's refresh sessions. Soft-deleted and inactive users cannot log in or refresh; previously issued access tokens remain valid until expiry.
 
 ### Catalog and user updates
+
+`POST /api/v1/products` requires a unique SKU, a name, and an active category ID. An active brand is optional. For example:
+
+```json
+{
+  "sku": "HINGE-BR-75", "name": "75 mm brass hinge",
+  "categoryId": "507f1f77bcf86cd799439011",
+  "unit": "pair", "minimumOrderQuantity": 50, "fulfillment": "made_to_order",
+  "leadTimeDays": 14, "price": { "amountMinor": 3500, "currency": "INR" },
+  "specifications": [{ "name": "Finish", "value": "Brushed" }]
+}
+```
+
+Use an existing category ID in place of the example. Prices are per selling unit, in integer minor units (3500 INR minor units = ₹35); omit the price or set it to null for a quote-only product. Products default to made-to-order, one piece minimum. Optional fields include description and an array of HTTP(S) image URLs.
+
+Public reads: `GET /api/v1/products/:id` and `GET /api/v1/products`. Lists support `search` (SKU, name, description), exact `categoryId`, `brandId`, and `fulfillment` filters, `page`, `limit` (up to 100), and sorting by name, SKU, or creation time. Set `sort` to `name`, `sku`, or `createdAt`; prefix with `-` for descending order.
+
+Admin writes: create, patch, soft-delete, and `POST /api/v1/products/:id/restore`. SKUs are uppercase and remain reserved after deletion. Set `brandId` to null to remove a brand. Category and brand product counts track live products directly assigned to each record.
 
 Brand and category creation and updates use the parsed request body. Admins can change a user's role through `PATCH /api/v1/users/:id`; profile updates through `PATCH /api/v1/users/me` cannot change roles.
 
@@ -102,7 +120,7 @@ Brand and category creation and updates use the parsed request body. Admins can 
 ### Prerequisites
 
 - Node.js
-- MongoDB. Category cascade deletion uses a multi-document transaction and requires a replica set or sharded cluster; a standalone server does not support that operation.
+- MongoDB. Product writes and category cascade deletion use multi-document transactions and require a replica set or sharded cluster.
 
 ### Install
 
