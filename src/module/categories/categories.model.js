@@ -2,6 +2,28 @@ import { createModel } from "../../shared/db/baseModel.js";
 import { softDeletePlugin } from "../../shared/db/plugins/softDelete.plugin.js";
 import { Schema } from "mongoose";
 import { MAX_CATEGORY_DEPTH } from "./categories.constants.js";
+import { badRequest } from "../../shared/errors/httpErrors.js";
+
+// Bounded fallback for document saves and single-record query writes.
+// Walk real links so a stale cached level cannot override a valid path.
+async function parentPath(model, id, parentId, session) {
+    const seen = new Set([String(id).toLowerCase()]);
+    const ancestors = [];
+    while (parentId) {
+        const key = String(parentId).toLowerCase();
+        if (seen.has(key)) throw badRequest("Circular category relationship");
+        seen.add(key);
+        if (ancestors.length >= MAX_CATEGORY_DEPTH) throw badRequest("Category too deep");
+        const parent = await model.findOne({
+            _id: parentId, deletedAt: null, isActive: { $ne: false }, "status.isActive": true
+        }).select("parentId name slug").session(session).lean();
+        if (!parent) throw badRequest("Missing or inactive category parent");
+        const { _id, name, slug } = parent;
+        ancestors.unshift({ _id, name, slug });
+        parentId = parent.parentId;
+    }
+    return ancestors;
+}
 
 const categorySchema = {
     // 🏷️ Basic Info
@@ -87,38 +109,22 @@ const Category = createModel({
         schema.index({ parentId: 1, order: 1 });
         schema.index({ name: 1, parentId: 1 }, { unique: true });
 
-        /* --------------------------------------------------
-           Validate depth on save
-        --------------------------------------------------- */
-        schema.pre("save", async function () {
-            if (this.parentId && this.isModified("parentId")) {
-                const parent = await this.constructor.findById(this.parentId).session(this.$session());
-
-                if (parent && parent.level >= MAX_CATEGORY_DEPTH) {
-                    throw new Error(
-                        `Cannot nest deeper than level ${MAX_CATEGORY_DEPTH}. Parent is at level ${parent.level}`
-                    );
-                }
-
-                this.level = parent ? parent.level + 1 : 0;
-            }
+        schema.pre("validate", async function () {
+            if (!this.isNew && !this.isModified("parentId")) return;
+            this.ancestors = await parentPath(this.constructor, this._id, this.parentId, this.$session());
+            this.level = this.ancestors.length;
         });
 
-        /* --------------------------------------------------
-           Prevent circular reference on update
-        --------------------------------------------------- */
         schema.pre("findOneAndUpdate", async function () {
             const update = this.getUpdate();
-            const parentId = update?.$set?.parentId ?? update?.parentId;
-            if (!parentId) return;
+            const fields = update?.$set && "parentId" in update.$set ? update.$set : update;
+            if (!fields || !("parentId" in fields)) return;
             const session = this.getOptions().session ?? null;
             const id = this.getFilter()._id ??
                 (await this.model.findOne(this.getFilter()).select("_id").session(session))?._id;
             if (!id) return;
-            if (String(parentId) === String(id)) throw new Error("Category cannot be its own parent");
-            if (await this.model.exists({ _id: parentId, "ancestors._id": id }).session(session)) {
-                throw new Error("Cannot set a descendant as parent (circular reference)");
-            }
+            fields.ancestors = await parentPath(this.model, id, fields.parentId, session);
+            fields.level = fields.ancestors.length;
         });
     }
 });

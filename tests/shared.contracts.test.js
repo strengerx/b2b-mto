@@ -110,6 +110,7 @@ it('BASE-12 rolls back nested domain writes and sees uncommitted parents', async
         await categories.updateById(child.id, { name: 'Updated' }, options);
         expect((await categories.findById(child.id, options)).data.name).toBe('Updated');
         expect((await brands.findById(brand.id, options)).data.metrics.productCount).toBe(1);
+        await products.deleteById(product.id, options);
         await categories.deleteWithCascade(parent.id, 'moveUp', options);
         expect((await categories.findById(child.id, options)).data.parentId).toBeNull();
         await brands.deleteById(brand.id, options);

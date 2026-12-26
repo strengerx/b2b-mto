@@ -56,7 +56,7 @@ export const update = catchAsync(async (req, res) => {
  * DELETE /categories/:id
  */
 export const destroy = catchAsync(async (req, res) => {
-    const { cascade = "moveUp" } = req.validated.query;
+    const { cascade } = req.validated.query;
     const result = await categoryService.deleteWithCascade(req.validated.params.id, cascade);
     if (!result?.data) throw new AppError("Category not found", 404);
     return success(res, null, "Category deleted successfully");

@@ -22,7 +22,7 @@ it('promotes children and rebuilds deeper breadcrumbs without touching sibling b
     expect((await Category.findById(removed)).deletedAt).toBeNull();
     expect((await Category.findById(child)).parentId).toEqual(removed);
 
-    await categoryService.deleteWithCascade(removed);
+    await categoryService.deleteWithCascade(removed, 'moveUp');
     const promoted = await Category.findById(child);
     const descendant = await Category.findById(leaf);
     expect(promoted.parentId).toEqual(root);
@@ -40,7 +40,7 @@ it('rolls back deletion and reparenting on a sibling name conflict', async () =>
     const parent = await create('conflict-parent', root);
     await create('existing', root, 'Shared name');
     const child = await create('promoted', parent, 'Shared name');
-    await expect(categoryService.deleteWithCascade(parent)).rejects.toMatchObject({ code: 11000 });
+    await expect(categoryService.deleteWithCascade(parent, 'moveUp')).rejects.toMatchObject({ code: 11000 });
     expect((await Category.findById(parent)).deletedAt).toBeNull();
     expect((await Category.findById(child)).parentId).toEqual(parent);
 });
@@ -57,4 +57,6 @@ it('allows query validation when assigning a valid parent', async () => {
     const result = await Category.findByIdAndUpdate(child, { parentId: root },
         { runValidators: true, returnDocument: 'after' });
     expect(result.parentId).toEqual(root);
+    expect(result.level).toBe(1);
+    expect(result.ancestors.map(a => a._id)).toEqual([root]);
 });

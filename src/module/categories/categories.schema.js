@@ -87,5 +87,5 @@ export const listCategories = {
     })
 };
 export const deleteCategory = {
-    query: z.strictObject({ cascade: z.enum(["moveUp", "archive"]).default("moveUp") })
+    query: z.strictObject({ cascade: z.enum(["moveUp", "archive"]).optional() })
 };

@@ -37,8 +37,8 @@ it.each(privileged)('PERM-01/02/03 protects %s %s before dispatch', async (metho
     const call = () => api[method]('/api/v1/' + route);
     await call().expect(401);
     await call().set('Authorization', client).expect(403);
-    // Admins reach validation or the handler. Do not run the unfinished
-    // integrity and popularity services in this authorization matrix.
+    // Admins reach validation or the handler. Exercise invalid input here;
+    // healthy integrity dispatch has its own integration test.
     const authorized = call().set('Authorization', admin);
     if (route.endsWith('integrity-check')) await authorized.query({ extra: true }).expect(422);
     else if (method === 'patch' || (method === 'post' && !route.includes('/')))
