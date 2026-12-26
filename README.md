@@ -121,7 +121,7 @@ Brand and category creation and updates use the parsed request body. Admins can 
 
 ### Prerequisites
 
-- Node.js
+- Node.js 22.12+, 24.x or 26+ for the test toolchain (verified with Node 26.14.0).
 - MongoDB. Product writes and category cascade deletion use multi-document transactions and require a replica set or sharded cluster.
 
 ### Install

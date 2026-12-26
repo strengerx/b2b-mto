@@ -3,7 +3,6 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
     test: {
         globalSetup: ['./tests/database.setup.js'],
-        minWorkers: 1,
         maxWorkers: 2,
         hookTimeout: 60000,
         testTimeout: 30000,

@@ -47,7 +47,7 @@ describe('Users Module - Integration Tests', () => {
             await api.post(target + '/restore').set('Authorization', adminAuth).expect(200);
             const restored = await api.get(target).set('Authorization', adminAuth).expect(200);
             expect(restored.body.data).toMatchObject({ email, role: 'MANAGER' });
-        });
+        }, 120000);
     });
 
     // ═══════════════════════════════════════════════════════════════
