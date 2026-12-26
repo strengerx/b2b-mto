@@ -1,6 +1,6 @@
 # Verification
 
-Run npm ci, npm run lint, npm test and npm run test:coverage. For a focused contract run:
+For the [CI gate](../.github/workflows/ci.yml), run npm ci then npm run verify. The suite includes real startup and shutdown, recovery, route contracts and concurrency. To run checks separately use npm ci, npm run lint, npm test and npm run test:coverage. For a focused contract run:
 
 ```sh
 npm test -- tests/e2e/workflows.test.js tests/environment.test.js tests/contracts/maintenance.test.js

@@ -134,16 +134,40 @@ OPS-12 | Release rollback rehearsal | Previous application version recoverable
 
 ## Acceptance criteria
 
-- [ ] CI passes on a clean checkout.
-- [ ] Failed required checks prevent release.
-- [ ] Dependency checks are automated.
-- [ ] Health and readiness endpoints are functional.
-- [ ] Structured logging is operational.
-- [ ] Request IDs support troubleshooting.
-- [ ] Graceful shutdown works.
-- [ ] Production configuration is documented.
-- [ ] Backup restoration has been tested.
-- [ ] Rollback has been rehearsed.
-- [ ] No production deployment occurs without approval.
+- [x] CI passes on a clean checkout.
+- [x] Failed required checks prevent release.
+- [x] Dependency checks are automated.
+- [x] Health and readiness endpoints are functional.
+- [x] Structured logging is operational.
+- [x] Request IDs support troubleshooting.
+- [x] Graceful shutdown works.
+- [x] Production configuration is documented.
+- [x] Backup restoration has been tested.
+- [x] Rollback has been rehearsed.
+- [x] No production deployment occurs without approval.
 
 ---
+
+## Verification record
+
+**Complete for repository stabilization.** Branch ci/phase-10-production, implementation 9e20d0f and fd3bb06. [CI workflow](../../.github/workflows/ci.yml) / [deployment, backup and rollback](../deployment.md). No production deployment, access to live data or changes to repository protection settings.
+
+### Release checks
+
+Case | Evidence
+--- | ---
+OPS-01 | [GitHub Actions on fd3bb06](https://github.com/strengerx/b2b-mto/actions/runs/51936907551) passed verify and release-check on Ubuntu with Node 24. A separate clean Windows worktree ran npm ci and npm run verify. All 367 tests in 24 files passed. Statements 91.66%, branches 86.20%, functions 96.94%, lines 93.72%. Lint passed; the production audit reported zero vulnerabilities.
+OPS-02 | The [first branch run](https://github.com/strengerx/b2b-mto/actions/runs/51936602081) failed a real shared error-handler regression (366 passed, one failed). GitHub skipped release-check. Corrected standalone logging without exposing exception details; all 24 shared contracts passed, then both full gates passed.
+OPS-03 | An isolated untracked file calling an undefined variable produced no-undef and nonzero npm run verify before coverage. Removed the fixture and reran successfully. No intentional failure was committed.
+OPS-04 | Running node server.js in test mode with required configuration missing exited nonzero before listening. The diagnostic named the missing URI and secret keys, not their values.
+OPS-05 to OPS-07 | [Probe tests](../../tests/operations.test.js) verified liveness and readiness on a real child server, simulated an unavailable database and confirmed 503 followed by 200 on the next healthy check. [Environment tests](../../tests/environment.test.js) also reject incompatible topology. Listening starts only after connection and account index creation.
+OPS-08 | A pending request completed before disconnect; repeated shutdown signals shared one drain. A stalled drain forced connection closure and failure exit. The child server exited 0 on SIGTERM (actual signal on Linux, IPC-triggered signal handler on Windows).
+OPS-09 | An injected unexpected exception returned 500 and emitted a sanitized JSON request event with matching request ID and error code. A denied origin returns 403 rather than leaking the origin into logs. Static route templates replace identifiers. The standalone handler has a separate safe fallback.
+OPS-10 and OPS-11 | [Recovery drill](../../tests/recovery.test.js) wrote six synthetic collections to disk as BSON, dropped the source and restored to a fresh database on the isolated replica set. Measured **2,667 ms** for restore including index creation and verification in the targeted Windows run. Collection counts matched, category integrity passed, reconciliation dry run found no orphans or mismatches, and authenticated account and product reads succeeded.
+OPS-12 | Ran fd3bb06, rolled back to df560fc with its own clean dependency install, then restarted fd3bb06 on the same disposable replica set and port. All three boots returned 200 from readiness and the product list with the expected HAMMER SKU.
+
+### Release boundary
+
+CI checks pushes, pull requests, manual runs and weekly dependency drift. The downstream job cannot run after verification failure. It does not deploy or enforce repository branch protection. The [runbook](../deployment.md) describes TLS, proxy trust, process supervision, log handling, index preparation, backups and rollback. No database migration is required. Rehearsal times are not a production RTO. Production-specific backup validation, host configuration, monitoring and approval remain deployment responsibilities.
+
+All eleven stabilization phases are recorded. Future commerce capabilities are outside this stabilization scope.

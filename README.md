@@ -25,7 +25,7 @@ B2B MTO is an API-oriented backend organized around independent modules for **au
 - Cookie parsing and CSRF protection
 - Express rate limiting
 - Centralized error handling
-- Morgan/request logging
+- Structured JSON request logging with correlation IDs
 - Swagger/OpenAPI documentation
 - Vitest test tooling with Supertest
 - MongoDB Memory Server support for tests
@@ -271,6 +271,7 @@ npm start
 Run the Vitest suite once:
 
 ```bash
+npm run verify        # lint, production audit and coverage suite
 npm run lint
 npm test
 npm run test:coverage   # full suite with V8 coverage thresholds
@@ -323,7 +324,7 @@ Before deploying to production, review all security configuration for your deplo
 - No standalone MongoDB support or automatic first-admin signup. Production requires index provisioning and an eligible administrator.
 - Development mail is local; delivery failures have no background retry queue. In-process rate limits are not a distributed quota.
 - Public product totals can still scan all eligible records. The [local performance measurements](docs/stabilization/phase-08.md#performance-and-indexes) are not a production throughput guarantee.
-- [Phase 10](docs/stabilization/phase-10.md) covers CI, deployment validation and final release checks. Health probes do not verify outbound mail or all database permissions.
+- [CI and recovery checks](docs/stabilization/phase-10.md) do not deploy. Follow the [production runbook](docs/deployment.md) for approval, backups and rollback. Health probes do not verify outbound mail or all database permissions.
 
 ## Development philosophy
 

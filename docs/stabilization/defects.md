@@ -30,7 +30,7 @@ BASE-003 | Response and query contracts | P1 | Closed Phase 2 - 6e1767d; see [ve
 DEP-001 | Dependency advisories | P0 | Closed Phase 1 - 04f3074, 8440e42; see [verification](phase-01.md#verification-record)
 TEST-001 | Test instability | P0 | Closed Phase 1 - 04f3074, 8440e42; see [verification](phase-01.md#verification-record)
 DOC-001 | Incomplete OpenAPI | P1 | Closed Phase 9 - c951284; [55 operations](routes.md)
-OPS-001 | Missing CI and readiness checks | P0 | Open - probes verified in Phase 9 (c951284); CI and release checks remain Phase 10
+OPS-001 | Missing CI and readiness checks | P0 | Closed Phase 10 - c951284, 9e20d0f, fd3bb06; [release checks](phase-10.md#verification-record)
 OPS-002 | Missing lint script | P1 | Closed Phase 1 - 04f3074; see [verification](phase-01.md#verification-record)
 OPS-003 | Five existing ESLint errors | P1 | Closed Phase 1 - 04f3074; see [verification](phase-01.md#verification-record)
 DOC-002 | Local replica set setup example missing | P1 | Closed Phase 1 - 04f3074; see [verification](phase-01.md#verification-record)
