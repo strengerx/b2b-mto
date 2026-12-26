@@ -12,7 +12,7 @@ Phase | Status
 [Phase 3 — Validation, authorization and visibility](phase-03.md) | Complete - [evidence](phase-03.md#verification-record)
 [Phase 4 — Category hierarchy and data integrity](phase-04.md) | Complete - [evidence](phase-04.md#verification-record)
 [Phase 5 — Brand module completion](phase-05.md) | Complete - [evidence](phase-05.md#verification-record)
-[Phase 6 — Product lifecycle and catalog consistency](phase-06.md) | Not started
+[Phase 6 — Product lifecycle and catalog consistency](phase-06.md) | Complete - [evidence](phase-06.md#verification-record)
 [Phase 7 — Authentication and user management](phase-07.md) | Not started
 [Phase 8 — Integration testing and performance](phase-08.md) | Not started
 [Phase 9 — OpenAPI documentation and developer experience](phase-09.md) | Not started

@@ -16,9 +16,9 @@ BRD-001 | Missing popularity method | P0 | Closed Phase 5 - 31287ee; see [verifi
 BRD-002 | Ignored filters | P1 | Closed Phase 2 - 6e1767d; see [verification](phase-02.md#verification-record)
 BRD-003 | Sorting mismatch | P1 | Closed Phase 2 - 6e1767d; see [verification](phase-02.md#verification-record)
 BRD-004 | View counting inconsistency | P2 | Closed Phase 5 - 31287ee; see [verification](phase-05.md#verification-record)
-PRD-001 | Association lifecycle | P0 | Open
-PRD-002 | Counter reconciliation | P1 | Open
-PRD-003 | Catalog integration coverage | P1 | Open
+PRD-001 | Association lifecycle | P0 | Closed Phase 6 - e7b50a3; see [verification](phase-06.md#verification-record)
+PRD-002 | Counter reconciliation | P1 | Closed Phase 6 - e7b50a3; see [verification](phase-06.md#verification-record)
+PRD-003 | Catalog integration coverage | P1 | Closed Phase 6 - e7b50a3; see [verification](phase-06.md#verification-record)
 USR-001 | Missing update validation | P0 | Closed Phase 3 - 81d3c55; see [verification](phase-03.md#verification-record)
 USR-002 | Missing account endpoints | P1 | Open
 USR-003 | Invalid role reference | P0 | Closed Phase 3 - 81d3c55; see [verification](phase-03.md#verification-record)

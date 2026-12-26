@@ -124,7 +124,23 @@ Use an existing category ID in place of the example. Prices are per selling unit
 
 Public reads: `GET /api/v1/products/:id` and `GET /api/v1/products`. Lists support `search` (SKU, name, description), exact `categoryId`, `brandId`, and `fulfillment` filters, `page`, `limit` (up to 100), and sorting by name, SKU, or creation time. Set `sort` to `name`, `sku`, or `createdAt`; prefix with `-` for descending order.
 
-Admin writes: create, patch, soft-delete, and `POST /api/v1/products/:id/restore`. SKUs are uppercase and remain reserved after deletion. Set `brandId` to null to remove a brand. Category and brand product counts track live products directly assigned to each record.
+Admin writes: create, patch, soft-delete, and `POST /api/v1/products/:id/restore`. SKUs are uppercase and remain reserved after deletion. Set `brandId` to null to remove a brand. Category and brand product counts track non-deleted products directly assigned to each record, including hidden products but excluding descendants. Unbranded products contribute only to their category.
+
+### Product lifecycle and catalog maintenance (Phase 6)
+
+- Create, edit and restore validate the resulting category path and optional brand inside the transaction. Inactive, deleted or missing targets return HTTP 400 with code `PRODUCT_ASSOCIATION_UNAVAILABLE`. Deletion remains available for hidden products. Repeated delete or restore returns 409 without changing counters.
+- An admin can restore with no body, or supply **only** replacement associations in the restore request. For example, `POST /api/v1/products/:id/restore` with `{"categoryId":"507f1f77bcf86cd799439011","brandId":null}` replaces the category and removes the brand. Use an existing active category ID. Omitted associations remain unchanged. Failed restoration leaves the original deleted record intact.
+- Prices use non-negative safe integers in minor units. No discount field is supported; send the final unit price or null. The unique SKU index covers deleted rows, so restore does not reclaim another product's SKU.
+
+Use the target database's MONGO_URI and a replica set or sharded cluster. Check or preview before applying corrections:
+
+```sh
+npm run catalog:check
+npm run catalog:reconcile -- --dry-run
+npm run catalog:reconcile -- --execute
+```
+
+Check and dry-run are read-only. The report compares stored counts with direct assignments, including zero-count targets. Missing or deleted associations appear in `report.orphans` with the affected count and a sample product ID. Only explicit execution writes mismatched counters; the transaction rechecks them before committing. It never changes product links or reactivates records. Reassign or remove orphaned products through admin operations and check again. Exit 0 means clean, 2 means findings remain, and 1 means invalid usage or execution failure. No schema migration is required.
 
 ### Access and validation (Phase 3)
 

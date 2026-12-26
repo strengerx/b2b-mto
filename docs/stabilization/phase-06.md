@@ -218,15 +218,38 @@ PRD-25 | Association deletion competing with creation | No invalid references
 
 ## Acceptance criteria
 
-- [ ] Product implementation is committed and recoverable.
-- [ ] Product lifecycle follows documented rules.
-- [ ] SKU uniqueness is enforced at database level.
-- [ ] Association changes are transactional.
-- [ ] Counter changes occur exactly once.
-- [ ] No negative counters are possible through supported operations.
-- [ ] Active products cannot reference deleted required associations.
-- [ ] Reconciliation detects and corrects discrepancies.
-- [ ] Concurrent operations preserve business invariants.
-- [ ] All product regression tests pass.
+- [x] Product implementation is committed and recoverable.
+- [x] Product lifecycle follows documented rules.
+- [x] SKU uniqueness is enforced at database level.
+- [x] Association changes are transactional.
+- [x] Counter changes occur exactly once.
+- [x] No negative counters are possible through supported operations.
+- [x] Active products cannot reference deleted required associations.
+- [x] Reconciliation detects and corrects discrepancies.
+- [x] Concurrent operations preserve business invariants.
+- [x] All product regression tests pass.
 
 ---
+
+## Verification record
+
+**Complete** on fix/phase-06-products. The original product implementation was preserved at d3699ad; Phase 6 changes are in e7b50a3. All ten acceptance checks verified. See [client and maintenance instructions](../../README.md#product-lifecycle-and-catalog-maintenance-phase-6).
+
+### Decisions
+
+- Create, update and restore validate the complete resulting category path and optional brand inside the transaction. Invalid associations return 400 with PRODUCT_ASSOCIATION_UNAVAILABLE. Admin restoration accepts only optional categoryId and brandId overrides, including null to clear a brand. Invalid replacements leave deletion and links intact. No new privilege or separate public endpoint was introduced.
+- A unique database index reserves normalized SKUs even after deletion. Prices are non-negative safe integers in currency minor units or null for quotes. Discounts are not part of this contract and are rejected rather than interpreted.
+- A non-deleted product counts exactly once at its assigned category and, if present, its brand. This includes hidden products, not parent rollups. Only changed assignments receive a delta. Guarded updates prevent underflow; missing or invalid counters fall back to a scoped recount in the same session. Use reconciliation for pre-existing drift.
+- [Inspection](../../src/module/catalog/catalog.integrity.service.js) groups actual assignments and reports mismatches and orphan groups, including an example product ID. [Reconciliation](../../src/module/catalog/catalog.reconciliation.service.js) writes only on explicit execution, verifies the result in the same snapshot transaction and leaves orphaned products untouched. A concurrent write to a target invalidates the repair snapshot and the transaction retries from inspection.
+- No migration required. Checks and repair tests ran on disposable replica-set databases only, not the project database.
+
+### Regression evidence
+
+- Before implementation, four of nine initial lifecycle groups failed (ancestor eligibility, direct price validation, restoration error contract and insertion ordering). All five maintenance groups failed because the services and CLI were absent.
+- PRD-01 through PRD-10: [HTTP product tests](../../tests/products.integration.test.js) and [lifecycle tests](../../tests/products.lifecycle.test.js) cover normalized SKU conflicts, invalid pricing, unavailable associations, individual and joint moves, optional brand removal and unchanged assignments. These address PRD-001.
+- PRD-11 through PRD-17: repeated deletion/restoration, successful and rejected replacement links, injected failure after insertion, mid-reassignment failure and rollback of earlier counters. The existing outer-session [rollback test](../../tests/shared.contracts.test.js) remains green.
+- PRD-18 through PRD-20 and PRD-25: twenty concurrent inserts yielded twenty products and both counts at twenty. Duplicate SKU, delete and restore races had one winner each. Category deletion competed with creation; brand deletion competed with reassignment. Final links and counts agreed. This closes PRD-003.
+- PRD-21 through PRD-24: [maintenance tests](../../tests/catalog.reconciliation.test.js) cover unchanged dry-run snapshots, exact corrections, repeated execution, explicit CLI modes, orphan detection, atomic abort on brand failure and a product commit forced between inspection and repair. This closes PRD-002.
+- Final npm run lint: clean. Final npm test: **333/333 passed in 16 files**. Separate npm test -- --config tests/phase-00.config.js: **4/4 passed**. Existing Node 26 warning remains tracked as DOC-003.
+
+Next: [Phase 7](phase-07.md).
