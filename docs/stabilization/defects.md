@@ -1,0 +1,36 @@
+# Defect register
+
+IDs are permanent. Add new IDs rather than renumbering. Record the resolving phase, test and commit when closing a finding. Open means reported, not necessarily reproduced.
+
+ID | Finding | Priority | Status
+--- | --- | --- | ---
+CAT-001 | Missing integrity checker | P0 | Reproduced in Phase 0
+CAT-002 | Descendant hierarchy corruption | P0 | Open
+CAT-003 | Stale breadcrumbs | P0 | Reproduced in Phase 0
+CAT-004 | Subtree depth violation | P0 | Open
+CAT-005 | Incorrect product count helpers | P1 | Open
+CAT-006 | Client-controlled metrics | P1 | Open
+CAT-007 | Repeated tree queries | P2 | Open
+CAT-008 | Incorrect Mongoose middleware | P1 | Open
+BRD-001 | Missing popularity method | P0 | Reproduced in Phase 0
+BRD-002 | Ignored filters | P1 | Reproduced in Phase 0
+BRD-003 | Sorting mismatch | P1 | Reproduced in Phase 0
+BRD-004 | View counting inconsistency | P2 | Open
+PRD-001 | Association lifecycle | P0 | Open
+PRD-002 | Counter reconciliation | P1 | Open
+PRD-003 | Catalog integration coverage | P1 | Open
+USR-001 | Missing update validation | P0 | Open
+USR-002 | Missing account endpoints | P1 | Open
+USR-003 | Invalid role reference | P0 | Open
+AUTH-001 | Account recovery | P1 | Open
+AUTH-002 | Email verification | P1 | Open
+BASE-001 | Delete and restore consistency | P0 | Open
+BASE-002 | Update validation | P0 | Open
+BASE-003 | Response and query contracts | P1 | Open
+DEP-001 | Dependency advisories | P0 | Reproduced in Phase 0
+TEST-001 | Test instability | P0 | Intermittent in audit; passed clean rerun
+DOC-001 | Incomplete OpenAPI | P1 | Open
+OPS-001 | Missing CI and readiness checks | P0 | Open
+OPS-002 | Missing lint script | P1 | Reproduced in Phase 0
+OPS-003 | Five existing ESLint errors | P1 | Reproduced in Phase 0
+DOC-002 | Local replica set setup example missing | P1 | Open

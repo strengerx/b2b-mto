@@ -1,0 +1,19 @@
+# B2B-MTO stabilization
+
+Ignore schedule estimates. Work in phase order. Keep one record per phase; verify every applicable acceptance criterion, record evidence and update the defect register before reporting completion. Do not mark partial work complete. Announce each completed phase explicitly.
+
+[Workflow and release criteria](plan.md) / [Defect register](defects.md)
+
+Phase | Status
+--- | ---
+[Phase 0 — Baseline and project preservation](phase-00.md) | Complete - [evidence](phase-00.md#verification-record)
+[Phase 1 — Dependencies and environment stabilization](phase-01.md) | Not started
+[Phase 2 — Shared services and application contracts](phase-02.md) | Not started
+[Phase 3 — Validation, authorization and visibility](phase-03.md) | Not started
+[Phase 4 — Category hierarchy and data integrity](phase-04.md) | Not started
+[Phase 5 — Brand module completion](phase-05.md) | Not started
+[Phase 6 — Product lifecycle and catalog consistency](phase-06.md) | Not started
+[Phase 7 — Authentication and user management](phase-07.md) | Not started
+[Phase 8 — Integration testing and performance](phase-08.md) | Not started
+[Phase 9 — OpenAPI documentation and developer experience](phase-09.md) | Not started
+[Phase 10 — CI and production readiness](phase-10.md) | Not started
