@@ -173,15 +173,67 @@ Coverage percentages alone should never determine release readiness.
 
 ## Acceptance criteria
 
-- [ ] All registered endpoints have functional integration coverage.
-- [ ] Every confirmed defect has a regression test.
-- [ ] Complete catalog workflow passes.
-- [ ] Complete account lifecycle passes.
-- [ ] Concurrency tests preserve all defined invariants.
-- [ ] Test execution is reproducible.
-- [ ] No unexplained intermittent failures remain.
-- [ ] Database indexes have documented justification.
-- [ ] Performance measurements are recorded.
-- [ ] Agreed coverage thresholds are met.
+- [x] All registered endpoints have functional integration coverage.
+- [x] Every confirmed defect has a regression test.
+- [x] Complete catalog workflow passes.
+- [x] Complete account lifecycle passes.
+- [x] Concurrency tests preserve all defined invariants.
+- [x] Test execution is reproducible.
+- [x] No unexplained intermittent failures remain.
+- [x] Database indexes have documented justification.
+- [x] Performance measurements are recorded.
+- [x] Agreed coverage thresholds are met.
 
 ---
+
+## Verification record
+
+**Complete** on test/phase-08-integration, implementation c357cea. [Test guide](../../tests/README.md) / [route inventory](routes.md). Only disposable MongoDB instances were used. No production database was migrated.
+
+### Cross-module evidence
+
+- [System workflows](../../tests/e2e/workflows.test.js) compare every mounted Express method/path to the inventory, exercise each successful response and reject unknown query keys. All 53 explicit JSON operations ran: 17 public, 4 bearer, 22 admin, 6 public with admin previews, 2 cookie/CSRF and 2 action-link operations. The same inventory drives denial tests for all admin and preview paths, anonymous bearer requests and missing CSRF. The link suites cover invalid, expired and replayed credentials. Static Swagger and account assets have separate smoke checks.
+- The catalog journey starts empty, authenticates a real admin, creates a hierarchy, brand and two products, verifies direct counts, renames and moves categories, checks live breadcrumbs and associations, rejects deletion until reassignment, and exercises restoration. Final category report: zero issues. Reconciliation dry-run: two live products, zero mismatches, zero orphan groups, zero writes.
+- The account journey covers pending registration, resend, verification, login, profile/password changes, recovery, refresh, logout, staff promotion, deactivation, activation, deletion and inactive restoration. A separate test exercises tied sort values across four paged resources, empty pages and privileged previews.
+- Existing suites retain stable paths so earlier phase evidence remains usable. [Cleanup tests](../../tests/contracts/cleanup.test.js) inject setup and body failures and inspect the database list from a separate connection. An initial run showed that global disconnect closed the observer too. Teardown now closes only the fixture connection, with an explicit failure path during setup.
+- [Service contracts](../../tests/contracts/services.test.js) exercise rejected credential constraints, invalid refresh writes, unsafe updates, failed reconciliation verification and the brand index. Before adding the index, the new index assertion failed while the other four contracts passed.
+
+### Regression traceability
+
+Register IDs | Regression evidence
+--- | ---
+BASE-001 through BASE-003 | [Shared API contracts](../../tests/shared.contracts.test.js), [service guards](../../tests/contracts/services.test.js), cross-resource paging
+CAT-001 through CAT-008 | [Hierarchy](../../tests/categories.hierarchy.test.js), [integrity, concurrency and rollback](../../tests/categories.integrity.test.js), [permissions](../../tests/access.test.js)
+BRD-001 through BRD-004 | [Brand integration](../../tests/brands.integration.test.js) and shared contracts, including competing writes
+PRD-001 through PRD-003 | [Transactional lifecycle](../../tests/products.lifecycle.test.js), [counter race and repair](../../tests/catalog.reconciliation.test.js), [HTTP writes](../../tests/products.integration.test.js)
+USR-001 through USR-003, AUTH-001 and AUTH-002 | [Accounts and legacy migration](../../tests/accounts.lifecycle.test.js), [sessions](../../tests/auth.sessions.test.js), [mail](../../tests/account.mail.test.js), access matrix
+TEST-001, DEP-001, OPS-002, OPS-003 and DOC-002 | Repeated full runs, failed-suite cleanup, lockfile check, dependency audit, lint, [environment and transaction tests](../../tests/environment.test.js), [local setup](../../README.md)
+
+The 53-operation inventory marks only three operations currently in OpenAPI. It checks for drift, not documentation completeness. DOC-001 and the reproduced Node 26 Swagger warning DOC-003 stay assigned to Phase 9. OPS-001 (CI/readiness) stays assigned to Phase 10. These open release tasks are not counted as fixed by passing application tests.
+
+### Performance and indexes
+
+Run npm run test:performance separately. [Benchmark](../../tests/performance/catalog.benchmarks.js): Windows 10.0.26300, Ryzen 3 5300U, 8 logical CPUs, approximately 7 GiB system memory, Node 26.14.0, MongoDB 8.3.16, one local WiredTiger replica member. Seed: 1,000 users, 1,000 sessions, 500 categories (20 roots), 200 brands, 10,000 products. Each operation used five warm-ups then 40 sequential HTTP requests through Supertest including middleware, database and JSON decoding. Nearest-rank p95 is sample 38 after sorting. The 45 creates left 10,045 products and a clean integrity check. These are local warm latency observations, not a production throughput guarantee.
+
+Operation | p50 ms | p95 ms | Maximum ms | p95 gate ms
+--- | ---: | ---: | ---: | ---:
+Product list | 45.50 | 56.91 | 62.48 | <300
+Brand list | 12.96 | 15.22 | 25.58 | <250
+Product detail | 19.82 | 29.87 | 37.84 | <200
+Category tree | 16.27 | 28.60 | 36.01 | <500
+Product create | 22.47 | 36.05 | 36.40 | <750
+
+Winning plans below use executionStats; figures are returned / documents examined / keys examined. Output is recorded locally in catalog-performance.log on each benchmark run.
+
+- Category parent/order: 24/24/24. Unique slug: 1/1/1. A diagnostic ancestors._id lookup scanned 500 rows for 24 results. No application path uses that cached relationship for traversal; the tree follows current parent links in one query, so no speculative multikey index was added.
+- Brand text index (name, description, labels): 10/20/10. The old status.isActive plan read 200 documents and keys for a page of 20. A disposable candidate and the final schema both produced 20/20/20 with deletedAt, status.isActive, order, _id. The benchmark now guards examined documents. This is a tenfold reduction in examined rows, not a latency speedup claim. Production auto-indexing is off; see the [manual index command](../../README.md#testing).
+- Product SKU: 1/1/1. Direct category and brand references: 20/20/20 and 50/50/50. Public first page via reverse _id: 20/20/20. The unpaginated visibility predicate for the total examined all 10,000 live rows via isActive. A broad count remains linear; benchmark selective and larger workloads before adding another index.
+- User email: 1/1/1. Session expiration range: 101/101/101 via expiresAt. This is a lookup index, not a change to refresh-token retention.
+
+### Final checks
+
+- npm test and npm run test:coverage each passed all 357 tests in 21 files. The separate Phase 0 configuration passed 4/4 probes. The performance suite passed 1/1.
+- V8 coverage across all source JavaScript, including browser scripts: statements 87.80% to 90.97% (1,381/1,518), branches 81.22% to 84.79% (831/980), lines 93.14%, functions 96.38%. Enforced minimums: 85% statements and 80% branches overall, 90% statements per critical module. Lowest critical result: catalog associations at 90.32%. Authentication rose from 62.5% to 93.75% and refresh-token service coverage from 76% to 96%.
+- Lint and the clean-install dry run passed. npm audit reported zero vulnerabilities. The logout 503 is an intentional database failure test.
+
+Next: [Phase 9](phase-09.md).

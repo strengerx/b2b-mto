@@ -1,3 +1,29 @@
+# Backend test guide
+
+From the repository root, install the lockfile with npm ci. Run npm run lint and npm test for normal development. Test setup uses a fresh MongoDB Memory Server replica set and a randomly named database per integration suite. No development database or live email provider is needed. The first run needs the MongoDB binary or MONGOMS_SYSTEM_BINARY pointing to a compatible local binary.
+
+Command | Scope
+--- | ---
+npm test | All default *.test.js files, including workflows, contracts and concurrency
+npm run test:coverage | Same suite with V8 coverage for all src/**/*.js, including unimported files; JSON reports in coverage/
+npm test -- tests/e2e | Full HTTP account and catalog journeys, route inventory, permissions and paging
+npm test -- tests/contracts | Setup/teardown isolation, service boundaries and repair failure paths
+npm test -- --config tests/phase-00.config.js | Original four baseline probes, isolated from the main suite
+npm run test:performance | Standalone seeded replica, query plans and warm HTTP latency gates; output in catalog-performance.log
+
+## Organization
+
+- [System workflows](e2e/workflows.test.js) compare the [inventory](../docs/stabilization/routes.md) to Express registrations and OpenAPI status. Add a successful HTTP call in the named workflow and a table row for every new JSON route. Authorization checks use the declared access column.
+- [Contracts](contracts/) and [shared contracts](shared.contracts.test.js) test service, transaction and error boundaries. [Performance](performance/) runs separately to avoid competing with other tests.
+- Existing module suites retain their filenames to preserve earlier evidence links. Concurrency lives alongside the domain assertions in [products](products.lifecycle.test.js), [categories](categories.integrity.test.js), [brands](brands.integration.test.js), [reconciliation](catalog.reconciliation.test.js), [accounts](accounts.lifecycle.test.js) and [sessions](auth.sessions.test.js).
+- The benchmark uses 5 warm-ups and 40 sequential measured requests per operation. PLAN lines list label, winning index, returned documents, documents examined and keys examined. LATENCY lines list label, p50, p95 and maximum milliseconds. Compare like environments; these are not load-test results.
+
+See [Phase 8](../docs/stabilization/phase-08.md#verification-record) for thresholds, measured results and index decisions.
+
+---
+
+> Historical users-only notes below predate stabilization. Use the commands and evidence above for the current suite.
+
 # Users Module Test Suite - Quick Start Guide
 
 ## 📋 Overview

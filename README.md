@@ -265,7 +265,15 @@ Run the Vitest suite once:
 ```bash
 npm run lint
 npm test
+npm run test:coverage   # full suite with V8 coverage thresholds
+npm run test:performance # separate seeded HTTP benchmark and MongoDB plans
 npm run test:watch  # optional interactive mode
+```
+
+See the [test guide](tests/README.md), [route inventory](docs/stabilization/routes.md) and [benchmark record](docs/stabilization/phase-08.md#verification-record). Production disables automatic Mongoose index creation. For the brand listing optimization, provision this non-unique index on the intended database during deployment (no document migration):
+
+```js
+db.brands.createIndex({ deletedAt: 1, "status.isActive": 1, order: 1, _id: 1 })
 ```
 
 Tests use a disposable one-node WiredTiger replica set, two workers at most, and an isolated database per integration suite. The first run needs access to the MongoDB binary download or an approved local binary via MONGOMS_SYSTEM_BINARY. Test configuration does not read the development .env. See the [phase records](docs/stabilization/README.md) for verification commands.
