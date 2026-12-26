@@ -20,4 +20,10 @@ if (!refreshed.ok) throw new Error('Session refresh failed');
 const { data: session } = await refreshed.json();
 ```
 
-Cross-origin clients must include credentials on login too and use a configured origin. See [account transitions](../README.md#accounts-and-recovery-phase-7) and [permissions](authorization.md).
+Cross-origin clients must include credentials on login too and use a configured origin. See [account transitions](api-reference.md#accounts-and-recovery-phase-7) and [permissions](authorization.md).
+
+## Recovery after interrupted registration
+
+An error after saving a user or changing an email may leave the account pending. Check the intended inbox and use `POST /api/v1/auth/resend-verification` with that email before repeating signup. For a missing reset message, request another reset. The generic response does not confirm delivery. Check local mail configuration or ask the operator to review provider status using a request ID. Never attach a live link to a report.
+
+Mail delivery has no durable retry queue. Account changes can invalidate older links and sessions. Use the most recent valid message and sign in again after completion. [Phase 13](roadmap.md#phase-13) covers transactional delivery work.

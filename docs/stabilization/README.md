@@ -17,3 +17,8 @@ Phase | Status
 [Phase 8 — Integration testing and performance](phase-08.md) | Complete - [evidence](phase-08.md#verification-record)
 [Phase 9 — OpenAPI documentation and developer experience](phase-09.md) | Complete - [evidence](phase-09.md#verification-record)
 [Phase 10 — CI and production readiness](phase-10.md) | Complete - [evidence](phase-10.md#verification-record)
+
+
+## Follow-up planning
+
+The [26 December review](../known-issues.md) adds a [separate register section](defects.md#follow-up-review). [Phases 11–17](../roadmap.md) are proposed follow-up work. Phase 10 completion records CI and operational preparation. Each deployment still requires [candidate-specific acceptance](../deployment.md#release-acceptance).

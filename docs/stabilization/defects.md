@@ -37,3 +37,26 @@ DOC-002 | Local replica set setup example missing | P1 | Closed Phase 1 - 04f307
 DOC-003 | Node 26 experimental localStorage warning in Swagger UI bundle | P2 | Closed Phase 9 - c951284; [fresh import and browser checks](phase-09.md#verification-record)
 TEST-002 | Fixture teardown closed unrelated connections | P1 | Closed Phase 8 - c357cea; [cleanup regression](../../tests/contracts/cleanup.test.js)
 PERF-001 | Public brand page scanned 200 documents for 20 records | P2 | Closed Phase 8 - c357cea; [query-plan regression](../../tests/performance/catalog.benchmarks.js)
+
+
+## Follow-up review
+
+[Evidence and scope](../known-issues.md) · [Acceptance criteria](../roadmap.md). Preserve original closure records above. Record a decision and rationale for proposals. Close a defect with a regression test and resolving commit.
+
+ID | Finding | Priority | Status | Target
+--- | --- | --- | --- | ---
+B2B-01 | Nested PATCH can discard sibling fields | P1 | Open | [Phase 11](../roadmap.md#phase-11)
+B2B-02 | Readiness omits required indexes | P1 | Open | [Phase 12](../roadmap.md#phase-12)
+B2B-03 | Account writes and verification creation can diverge | P1 | Open | [Phase 13](../roadmap.md#phase-13)
+B2B-04 | Product reads build catalog-wide visibility filters | P2 | Open | [Phase 15](../roadmap.md#phase-15)
+B2B-05 | Mail delivery lacks durable retries | P2 | Open | [Phase 13](../roadmap.md#phase-13)
+B2B-06 | Refresh-session retention is undefined | P2 | Open | [Phase 14](../roadmap.md#phase-14)
+B2B-07 | Hierarchy edits can serialize unrelated work | P2 | Open | [Phase 15](../roadmap.md#phase-15)
+B2B-08 | Page rows and totals can reflect different instants | P2 | Open | [Phase 15](../roadmap.md#phase-15)
+B2B-09 | Review duplicated visibility rules | P3 | Proposed | [Phase 15](../roadmap.md#phase-15)
+B2B-10 | Track performance regressions automatically | P3 | Proposed | [Phase 15](../roadmap.md#phase-15)
+B2B-11 | Add structured API performance metrics | P3 | Proposed | [Phase 16](../roadmap.md#phase-16)
+B2B-12 | Review service return conventions | P3 | Proposed | [Phase 16](../roadmap.md#phase-16)
+B2B-13 | Simplify decorative source comments | P3 | Proposed | [Phase 16](../roadmap.md#phase-16)
+B2B-14 | Evaluate cursor pagination for deep lists | P3 | Proposed | [Phase 15](../roadmap.md#phase-15)
+B2B-15 | Evaluate JSDoc or incremental typing | P3 | Proposed | [Phase 16](../roadmap.md#phase-16)

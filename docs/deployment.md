@@ -28,3 +28,16 @@ Collect stdout and stderr as JSON lines. At info level HTTP completion events ca
 ## Rollback
 
 Stop promotion, drain the candidate and preserve failure evidence. Start the previous immutable artifact with its matching dependencies and settings against a compatible database. Check readiness, account access and product reads before shifting traffic. If a future migration is incompatible, stop writes and obtain a separate recovery decision; do not silently roll back data or discard intervening writes. Reconcile the catalog and monitor error rates after restoring traffic. See the [rehearsal](stabilization/phase-10.md#verification-record).
+
+
+## Release acceptance
+
+Copy this checklist into the release record for each candidate. These boxes describe outstanding evidence for that environment. The CI release-check job does not collect it.
+
+- [ ] Identify the immutable SHA, artifact, target, operator and successful CI run. Review [open findings](stabilization/defects.md#follow-up-review) and document disposition, owner and residual risk.
+- [ ] Compare [actual indexes](database-indexes.md) with the candidate models. Resolve absent critical constraints, test brand search and confirm an eligible administrator.
+- [ ] Verify TLS, allowed origins, proxy settings, protected cookies and provider delivery to a controlled inbox. Exercise verification, recovery, refresh and logout.
+- [ ] In staging, test partial nested edits, category moves, product restore, counter checks and ADMIN versus CLIENT access.
+- [ ] Record performance results, monitoring coverage, database failure behavior and graceful shutdown. Confirm the previous artifact is available.
+- [ ] Record backup identity, isolated restore result, measured recovery time and rollback rehearsal. Investigate unexpected data differences.
+- [ ] Record a go or hold decision, approving operator and timestamp for this SHA. Keep traffic on the existing revision while required evidence or approval is missing.
