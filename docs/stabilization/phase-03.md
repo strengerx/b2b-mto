@@ -59,7 +59,7 @@ Field | Ownership
 `isVerified` | Authorized verification operation
 
 ## 3.4 Establish authorization matrix
-The following is a proposed baseline using the current ordinary-user and administrator distinction. Map these permissions to the actual role constants.
+User means CLIENT, STAFF or MANAGER; Admin means ADMIN. The user directory and all by-ID account operations are admin-only. Reconciliation is reserved for admins when implemented; no route exists yet.
 
 Operation | Public | User | Admin
 --- | --- | --- | ---
@@ -110,12 +110,34 @@ PERM-06 | Inactive account operation | Rejected under account policy
 
 ## Acceptance criteria
 
-- [ ] Every write endpoint validates its request.
-- [ ] All parameterized endpoints validate identifiers.
-- [ ] Listing endpoints validate query parameters.
-- [ ] Authorization policy is documented.
-- [ ] Server-managed fields cannot be modified through ordinary requests.
-- [ ] Public and administrative visibility rules are consistent.
-- [ ] Every privileged operation has permission regression tests.
+- [x] Every write endpoint validates its request.
+- [x] All parameterized endpoints validate identifiers.
+- [x] Listing endpoints validate query parameters.
+- [x] Authorization policy is documented.
+- [x] Server-managed fields cannot be modified through ordinary requests.
+- [x] Public and administrative visibility rules are consistent.
+- [x] Every privileged operation has permission regression tests.
 
 ---
+
+## Verification record
+
+**Complete** on fix/phase-03-validation, implementation 81d3c55. No database migration required. See [client changes](../../README.md#access-and-validation-phase-3).
+
+### Decisions
+
+- Strict schemas parse parameters, query and body separately. Controllers consume parsed values. Services handle parent existence, depth and lifecycle constraints; database validation and indexes remain in place.
+- Registration cannot assign roles. Profile patches allow name and email only. The admin account patch additionally accepts defined roles. No super-admin role exists. Only dedicated admin operations may verify brands. Timestamps, deletion state, raw password hashes, ancestry, levels and counters are not ordinary write fields.
+- Protected operations resolve live account state and role. Missing credentials and unavailable accounts return 401; insufficient privileges return 403. Cookie operations require CSRF before validation.
+- Public category reads follow active, non-deleted parent links from roots, excluding detached, cyclic and over-depth branches. Brand reads require active, non-deleted records. Product lists, totals and details require active, non-deleted products with visible categories and either no brand or a visible brand. Admin preview is opt-in on primary lists and by-ID reads only. It bypasses availability filtering, not projections, and does not count brand views.
+- Full-tree assembly uses one category query. Visibility currently materializes eligible IDs; measure large-catalog costs in Phase 8. This change does not repair already stored ancestry or reconcile counters.
+
+### Evidence
+
+- Before implementation, 13 of 35 [access regressions](../../tests/access.test.js) failed. A later nested-patch regression also failed before empty nested objects were rejected.
+- VAL-01 through VAL-07 cover identifiers, malformed and empty patches, managed fields (CAT-006), nested paths, booleans and partial updates (USR-001). [Cookie session tests](../../tests/auth.sessions.test.js) reject unexpected bodies and queries with valid CSRF.
+- PERM-01 through PERM-06 exercise 26 privileged method/path combinations, including admin previews, user deletion (USR-003), live demotion, disabled accounts and profile ownership. Admin requests reach validation or dispatch; successful writes and previews are exercised independently. The integrity and popularity checks verify authorization and input validation, not completion of those services.
+- The tree regression verifies one category query (CAT-007), nested output and current parent names. The [separate probe](../../tests/phase-00.probe.js) also reads persisted ancestry so a correct public breadcrumb cannot conceal stale stored data.
+- Final npm run lint: clean. Final npm test: **293/293 passed across 12 files**. Node 26 warning remains tracked as DOC-003. Separate npm test -- --config tests/phase-00.config.js: smoke passed; expected failures CAT-001 (integrity), CAT-003 (stored ancestry) and BRD-001 (popularity). No tests disabled.
+
+Next: [Phase 4](phase-04.md).

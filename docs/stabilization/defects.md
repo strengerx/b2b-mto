@@ -6,11 +6,11 @@ ID | Finding | Priority | Status
 --- | --- | --- | ---
 CAT-001 | Missing integrity checker | P0 | Reproduced in Phase 0
 CAT-002 | Descendant hierarchy corruption | P0 | Open
-CAT-003 | Stale breadcrumbs | P0 | Reproduced in Phase 0
+CAT-003 | Stale breadcrumbs | P0 | Public path fixed in Phase 3; stale persisted ancestor names reproduced, pending Phase 4
 CAT-004 | Subtree depth violation | P0 | Open
 CAT-005 | Incorrect product count helpers | P1 | Closed Phase 2 - 6e1767d; see [verification](phase-02.md#verification-record)
-CAT-006 | Client-controlled metrics | P1 | Open
-CAT-007 | Repeated tree queries | P2 | Open
+CAT-006 | Client-controlled metrics | P1 | Closed Phase 3 - 81d3c55; see [verification](phase-03.md#verification-record)
+CAT-007 | Repeated tree queries | P2 | Closed Phase 3 - 81d3c55; see [verification](phase-03.md#verification-record)
 CAT-008 | Incorrect Mongoose middleware | P1 | Closed Phase 1 - 04f3074; see [verification](phase-01.md#verification-record)
 BRD-001 | Missing popularity method | P0 | Reproduced in Phase 0
 BRD-002 | Ignored filters | P1 | Closed Phase 2 - 6e1767d; see [verification](phase-02.md#verification-record)
@@ -19,9 +19,9 @@ BRD-004 | View counting inconsistency | P2 | Open
 PRD-001 | Association lifecycle | P0 | Open
 PRD-002 | Counter reconciliation | P1 | Open
 PRD-003 | Catalog integration coverage | P1 | Open
-USR-001 | Missing update validation | P0 | Open
+USR-001 | Missing update validation | P0 | Closed Phase 3 - 81d3c55; see [verification](phase-03.md#verification-record)
 USR-002 | Missing account endpoints | P1 | Open
-USR-003 | Invalid role reference | P0 | Open
+USR-003 | Invalid role reference | P0 | Closed Phase 3 - 81d3c55; see [verification](phase-03.md#verification-record)
 AUTH-001 | Account recovery | P1 | Open
 AUTH-002 | Email verification | P1 | Open
 BASE-001 | Delete and restore consistency | P0 | Closed Phase 2 - 6e1767d; see [verification](phase-02.md#verification-record)

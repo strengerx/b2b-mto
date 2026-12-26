@@ -76,7 +76,7 @@ A health-style root endpoint is available at `/`. Swagger UI is exposed at `/api
 
 JSON responses include `success`, `message`, `data` and `meta`. Errors additionally contain `error: { code, message, requestId }`. Match the ID with the `X-Request-ID` header or `meta.requestId`. Existing `status`, `code`, `errors`, `_id` and `meta.pages` fields remain available. The CSRF endpoint also retains top-level `csrfToken`.
 
-- **Client migration:** schema validation now returns 422 rather than 400. Malformed JSON, malformed identifiers and invalid domain references remain 400. Repeating a delete or restoring an active record returns 409; a missing record returns 404. Deleted records cannot be updated. Successful deletes return 200 with a JSON body.
+- **Client migration:** schema validation now returns 422 rather than 400. Malformed identifiers return 422. Malformed JSON and invalid domain references remain 400. Repeating a delete or restoring an active record returns 409; a missing record returns 404. Deleted records cannot be updated. Successful deletes return 200 with a JSON body.
 - Primary lists use `page` (1?1,000,000, default 1), `limit` (1?100, default 20) and trimmed literal `search` (up to 150 characters). Invalid values and unknown query keys return 422. Only admins may request `includeDeleted=true` on primary lists.
 - Use `sortBy=name&sortOrder=asc`. Explicit sort fields default to descending. Alternatively use `sort=name` or `sort=-name`; do not mix syntaxes. Ties are resolved by `_id`. Without a sort, brands and categories use ascending display order, users newest creation first, products descending ID.
 - Paginated results include `meta.page`, `limit`, `total`, `totalPages`, `hasNextPage` and `hasPreviousPage`. Trees, breadcrumbs and direct relationship arrays are not paginated.
@@ -96,7 +96,7 @@ After login, keep the refresh cookie and request `GET /api/v1/csrf-token`. Keep 
 
 The server uses [csrf-csrf](https://github.com/Psifi-Solutions/csrf-csrf) signed double-submit cookies tied to a browser nonce. Keep all HttpOnly cookies in the browser and hold the returned token in memory. Login resets the nonce; request a fresh token after login or after upgrading from csurf. Refresh rotation preserves the binding. Bearer-only endpoints do not require this header.
 
-Refresh rotates the token atomically. Send only one refresh request at a time per session: reusing a refresh token revokes the account's refresh sessions. Soft-deleted and inactive users cannot log in or refresh; previously issued access tokens remain valid until expiry.
+Refresh rotates the token atomically. Send only one refresh request at a time per session: reusing a refresh token revokes the account's refresh sessions. Soft-deleted and inactive users cannot log in or refresh; protected routes check current account eligibility and role on every request, even for previously issued access tokens.
 
 ### Catalog and user updates
 
@@ -118,9 +118,16 @@ Public reads: `GET /api/v1/products/:id` and `GET /api/v1/products`. Lists suppo
 
 Admin writes: create, patch, soft-delete, and `POST /api/v1/products/:id/restore`. SKUs are uppercase and remain reserved after deletion. Set `brandId` to null to remove a brand. Category and brand product counts track live products directly assigned to each record.
 
+### Access and validation (Phase 3)
+
+- Send only documented parameters and fields. Unknown keys, invalid IDs, invalid booleans, empty patches and attempts to set managed fields return 422. Send no application payload on refresh, logout, delete, restore or verification. Website and social links must use HTTP(S).
+- Registration creates a client. ADMIN alone can browse the user directory, manage accounts by ID, write catalog records and run administrative operations. CLIENT, STAFF and MANAGER can read and change their own name and email. Sending a role in registration or a profile patch now rejects the whole request.
+- Public catalog lists and details exclude inactive and deleted records. Categories must have a visible path to a root. Products require a visible category and, if assigned, a visible brand. An unbranded product is allowed. These checks apply before pagination and totals.
+- For administrative previews, use `includeDeleted=true` on primary lists or single-record GETs by ID. This includes inactive and deleted catalog records without changing response fields. Normal reads, including those by admins, still use public visibility. Specialized catalog lookups are public views only.
+
 Brand and category creation and updates use the parsed request body. Admins can change a user's role through `PATCH /api/v1/users/:id`; profile updates through `PATCH /api/v1/users/me` cannot change roles.
 
-`DELETE /api/v1/categories/:id` defaults to `cascade=moveUp`: it promotes direct children and rebuilds descendant breadcrumbs and levels. The alternative, `cascade=archive`, marks direct children inactive. Unknown strategies return `400` without changing the tree.
+`DELETE /api/v1/categories/:id` defaults to `cascade=moveUp`: it promotes direct children and rebuilds descendant breadcrumbs and levels. The alternative, `cascade=archive`, marks direct children inactive. Unknown strategies return `422` without changing the tree.
 
 ## Tech stack
 
