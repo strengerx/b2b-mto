@@ -7,7 +7,7 @@ Ignore schedule estimates. Work in phase order. Keep one record per phase; verif
 Phase | Status
 --- | ---
 [Phase 0 — Baseline and project preservation](phase-00.md) | Complete - [evidence](phase-00.md#verification-record)
-[Phase 1 — Dependencies and environment stabilization](phase-01.md) | Not started
+[Phase 1 — Dependencies and environment stabilization](phase-01.md) | Complete - [evidence](phase-01.md#verification-record)
 [Phase 2 — Shared services and application contracts](phase-02.md) | Not started
 [Phase 3 — Validation, authorization and visibility](phase-03.md) | Not started
 [Phase 4 — Category hierarchy and data integrity](phase-04.md) | Not started

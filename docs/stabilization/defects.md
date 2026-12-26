@@ -11,7 +11,7 @@ CAT-004 | Subtree depth violation | P0 | Open
 CAT-005 | Incorrect product count helpers | P1 | Open
 CAT-006 | Client-controlled metrics | P1 | Open
 CAT-007 | Repeated tree queries | P2 | Open
-CAT-008 | Incorrect Mongoose middleware | P1 | Open
+CAT-008 | Incorrect Mongoose middleware | P1 | Closed Phase 1 - 04f3074; see [verification](phase-01.md#verification-record)
 BRD-001 | Missing popularity method | P0 | Reproduced in Phase 0
 BRD-002 | Ignored filters | P1 | Reproduced in Phase 0
 BRD-003 | Sorting mismatch | P1 | Reproduced in Phase 0
@@ -27,10 +27,11 @@ AUTH-002 | Email verification | P1 | Open
 BASE-001 | Delete and restore consistency | P0 | Open
 BASE-002 | Update validation | P0 | Open
 BASE-003 | Response and query contracts | P1 | Open
-DEP-001 | Dependency advisories | P0 | Reproduced in Phase 0
-TEST-001 | Test instability | P0 | Intermittent in audit; passed clean rerun
+DEP-001 | Dependency advisories | P0 | Closed Phase 1 - 04f3074, 8440e42; see [verification](phase-01.md#verification-record)
+TEST-001 | Test instability | P0 | Closed Phase 1 - 04f3074, 8440e42; see [verification](phase-01.md#verification-record)
 DOC-001 | Incomplete OpenAPI | P1 | Open
 OPS-001 | Missing CI and readiness checks | P0 | Open
-OPS-002 | Missing lint script | P1 | Reproduced in Phase 0
-OPS-003 | Five existing ESLint errors | P1 | Reproduced in Phase 0
-DOC-002 | Local replica set setup example missing | P1 | Open
+OPS-002 | Missing lint script | P1 | Closed Phase 1 - 04f3074; see [verification](phase-01.md#verification-record)
+OPS-003 | Five existing ESLint errors | P1 | Closed Phase 1 - 04f3074; see [verification](phase-01.md#verification-record)
+DOC-002 | Local replica set setup example missing | P1 | Closed Phase 1 - 04f3074; see [verification](phase-01.md#verification-record)
+DOC-003 | Node 26 experimental localStorage warning in Swagger UI bundle | P2 | Open - Phase 9
