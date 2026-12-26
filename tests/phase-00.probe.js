@@ -1,26 +1,18 @@
-import { beforeAll, afterAll, expect, it } from 'vitest';
-import { MongoMemoryReplSet } from 'mongodb-memory-server';
-import mongoose from 'mongoose';
+import { beforeAll, expect, it } from 'vitest';
+import { useDatabase } from './database.js';
 import request from 'supertest';
 import app from '../src/app.js';
 import { categoryService } from '../src/module/categories/categories.service.js';
 import { brandsService } from '../src/module/brands/brands.service.js';
 import Brand from '../src/module/brands/brands.model.js';
 
-let database;
+useDatabase(Brand);
 const api = request(app);
 beforeAll(async () => {
-    database = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger' } });
-    await mongoose.connect(database.getUri());
     await Brand.create([
         { name: 'Alpha', slug: 'alpha', country: 'IN', order: 2 },
         { name: 'Beta', slug: 'beta', country: 'US', order: 1 }
     ]);
-}, 120000);
-
-afterAll(async () => {
-    try { await mongoose.disconnect(); }
-    finally { await database?.stop(); }
 });
 
 it('preserves catalog list responses and route reachability', async () => {

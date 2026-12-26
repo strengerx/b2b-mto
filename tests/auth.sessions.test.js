@@ -1,27 +1,17 @@
-import { beforeAll, afterAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { useDatabase } from './database.js';
 import app from '../src/app.js';
 import { User } from '../src/module/users/users.model.js';
 import { RefreshToken } from '../src/module/auth/tokens/rft.model.js';
 import { rotateRefreshToken } from '../src/module/auth/tokens/rft.service.js';
 
 describe('Cookie sessions', () => {
-    let database;
+    useDatabase(RefreshToken);
     const auth = '/api/v1/auth';
     const password = 'SessionTest123';
 
-    beforeAll(async () => {
-        database = await MongoMemoryServer.create({ instance: { storageEngine: 'wiredTiger' } });
-        await mongoose.connect(database.getUri());
-        await RefreshToken.init();
-    }, 120000);
-
-    afterAll(async () => {
-        try { await mongoose.disconnect(); }
-        finally { await database?.stop(); }
-    });
 
     async function session(email) {
         const user = await User.create({ email, password, name: 'Test user' });
@@ -34,12 +24,22 @@ describe('Cookie sessions', () => {
     it('requires CSRF on refresh and logout and permits both with the issued token', async () => {
         const { agent, token } = await session('csrf@example.test');
         for (const path of ['/refresh', '/logout']) {
-            await agent.post(auth + path).expect(403);
-            await agent.post(auth + path).set('X-CSRF-Token', 'invalid').expect(403);
+            const missing = await agent.post(auth + path).expect(403);
+            expect(missing.body).toMatchObject({ status: 'fail', code: 'EBADCSRFTOKEN' });
+            const invalid = await agent.post(auth + path).set('X-CSRF-Token', 'invalid').expect(403);
+            expect(invalid.body.code).toBe('EBADCSRFTOKEN');
         }
         await agent.post(auth + '/refresh').set('X-CSRF-Token', token).expect(200);
         await agent.post(auth + '/logout').set('X-CSRF-Token', token).expect(200);
         await agent.post(auth + '/refresh').set('X-CSRF-Token', token).expect(401);
+    });
+
+    it('rejects a token copied without its browser binding', async () => {
+        const issued = await request(app).get('/api/v1/csrf-token').expect(200);
+        expect(issued.headers['cache-control']).toBe('no-store');
+        const token = issued.body.csrfToken;
+        await request(app).post(auth + '/logout')
+            .set('Cookie', 'csrfToken=' + token).set('X-CSRF-Token', token).expect(403);
     });
 
     it('does not issue sessions to a soft-deleted account', async () => {

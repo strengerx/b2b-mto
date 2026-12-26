@@ -178,7 +178,7 @@ export default class CategoryService extends BaseService {
             const category = await this.model.findOneAndUpdate(
                 { _id: id, deletedAt: null },
                 { deletedAt: new Date() },
-                { new: true, session }
+                { returnDocument: 'after', session }
             );
             if (!category) throw new AppError("Category not found", 404);
 

@@ -1,9 +1,9 @@
 import express from "express";
-import morgan from "morgan";
+import { TRUST_PROXY_HOPS } from "./config/env.js";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
-import csrfProtection from "./shared/middlewares/csrfProtection.js";
+import { issueCsrfToken } from "./shared/middlewares/csrfProtection.js";
 import requestLogger from "./shared/middlewares/requestLogger.js";
 import swaggerUi from "swagger-ui-express";
 import swaggerSpec from "./config/swagger.js";
@@ -17,7 +17,7 @@ import { authenticate } from "./shared/middlewares/authenticate.js";
 const app = express();
 
 app.use(helmet())
-app.use(morgan("dev"));
+app.set("trust proxy", TRUST_PROXY_HOPS);
 app.use(cors(corsOptions));
 app.use(express.json({ limit: "15kb" }));
 app.use(cookieParser());
@@ -33,9 +33,7 @@ app.get("/", (req, res) => {
 });
 
 // CSRF token endpoint - will set CSRF cookie
-app.get('/api/v1/csrf-token', csrfProtection, (req, res) => {
-    res.status(200).json({ csrfToken: req.csrfToken() });
-});
+app.get('/api/v1/csrf-token', issueCsrfToken);
 
 // Mount Swagger UI
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));

@@ -1,19 +1,8 @@
 import morgan from 'morgan';
+import { LOG_LEVEL } from '../../config/env.js';
 
-// Custom token to redact sensitive fields
-morgan.token('body', (req) => {
-    try {
-        const clone = { ...req.body };
-        // redact common password fields
-        ['password', 'pwd', 'pass'].forEach(k => {
-            if (Object.prototype.hasOwnProperty.call(clone, k)) clone[k] = '[REDACTED]';
-        });
-        return JSON.stringify(clone);
-    } catch (e) {
-        return '';
-    }
+morgan.token('path', req => req.path);
+const minimumStatus = { debug: 0, info: 0, warn: 400, error: 500 };
+export default morgan(':method :path :status - :response-time ms', {
+    skip: (req, res) => res.statusCode < minimumStatus[LOG_LEVEL]
 });
-
-const format = ':method :url :status - :response-time ms - body=:body';
-
-export default morgan(format);

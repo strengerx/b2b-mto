@@ -60,7 +60,7 @@ export const rotateRefreshToken = async ({
     const rotated = await RefreshToken.findOneAndUpdate(
         { userId, jti: oldJti, revokedAt: null, expiresAt: { $gt: new Date() } },
         { $set: { jti: newJti, expiresAt, ip, userAgent } },
-        { new: true, runValidators: true }
+        { returnDocument: 'after', runValidators: true }
     );
 
     if (!rotated) {

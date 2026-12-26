@@ -170,7 +170,7 @@ export class BaseService {
         }
 
         const doc = await this.model.findOneAndUpdate(filter, payload, {
-            new: true,
+            returnDocument: 'after',
             runValidators: true,
         });
 
@@ -178,7 +178,7 @@ export class BaseService {
     }
 
     async updateAtomic(id, update) {
-        return this.model.findByIdAndUpdate(id, update, { new: true });
+        return this.model.findByIdAndUpdate(id, update, { returnDocument: 'after' });
     }
 
     /* ============================================================

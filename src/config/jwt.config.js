@@ -1,15 +1,15 @@
-import { JWT_ACCESS_SECRET, JWT_REFRESH_SECRET } from "./env.js"
+import { ACCESS_TTL_SECONDS, REFRESH_TTL_SECONDS, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET } from "./env.js"
 
 export const jwtConfig = {
     accessToken: {
         secret: JWT_ACCESS_SECRET,
-        expiresIn: "60m",
+        expiresIn: ACCESS_TTL_SECONDS,
         algorithm: "HS256"
     },
 
     refreshToken: {
         secret: JWT_REFRESH_SECRET,
-        expiresIn: "7d",
+        expiresIn: REFRESH_TTL_SECONDS,
         algorithm: "HS256"
     },
 

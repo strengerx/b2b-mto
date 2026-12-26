@@ -508,7 +508,7 @@ describe('Users Routes', () => {
 
             userService.deleteById.mockResolvedValue({ data: { data: deletedUser } });
 
-            const response = await request(app)
+            await request(app)
                 .delete('/users/user-456')
                 .set('Authorization', adminAuthorization)
                 .expect(200);

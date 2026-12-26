@@ -25,7 +25,7 @@ const categorySchema = {
             validator: async function (value) {
                 if (!value) return true;
                 if (this._id && value.equals(this._id)) return false; // Prevent self-reference
-                const parent = await this.constructor.findOne({ _id: value, deletedAt: null });
+                const parent = await Category.exists({ _id: value, deletedAt: null });
                 return !!parent;
             },
             message: "Parent category does not exist or has been deleted"
@@ -106,38 +106,17 @@ const Category = createModel({
         /* --------------------------------------------------
            Prevent circular reference on update
         --------------------------------------------------- */
-        schema.pre("findByIdAndUpdate", async function () {
+        schema.pre("findOneAndUpdate", async function () {
             const update = this.getUpdate();
-            const categoryId = this.getFilter()._id;
-
-            const newParentId =
-                update?.$set?.parentId ?? update?.parentId;
-
-            if (!newParentId) return;
-
-            // Prevent self-parent
-            if (
-                newParentId === categoryId.toString() ||
-                newParentId?.equals?.(categoryId)
-            ) {
-                throw new Error("Category cannot be its own parent");
-            }
-
-            // Check if new parent is a descendant
-            const descendants = await schema
-                .model("Category")
-                .find({
-                    "ancestors._id": categoryId
-                });
-
-            const isDescendant = descendants.some(d =>
-                d._id.equals(newParentId)
-            );
-
-            if (isDescendant) {
-                throw new Error(
-                    "Cannot set a descendant as parent (circular reference)"
-                );
+            const parentId = update?.$set?.parentId ?? update?.parentId;
+            if (!parentId) return;
+            const session = this.getOptions().session ?? null;
+            const id = this.getFilter()._id ??
+                (await this.model.findOne(this.getFilter()).select("_id").session(session))?._id;
+            if (!id) return;
+            if (String(parentId) === String(id)) throw new Error("Category cannot be its own parent");
+            if (await this.model.exists({ _id: parentId, "ancestors._id": id }).session(session)) {
+                throw new Error("Cannot set a descendant as parent (circular reference)");
             }
         });
     }

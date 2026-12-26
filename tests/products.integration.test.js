@@ -1,24 +1,14 @@
-import { beforeAll, afterAll, it, expect } from 'vitest';
+import { it, expect } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
-import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import { useDatabase } from './database.js';
 import Category from '../src/module/categories/categories.model.js';
 import Brand from '../src/module/brands/brands.model.js';
 import app from '../src/app.js';
 import { signAccessToken } from '../src/shared/security/jwt.js';
 import { Product } from '../src/module/products/products.model.js';
 
-let database;
-beforeAll(async () => {
-    database = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger' } });
-    await mongoose.connect(database.getUri());
-    await Product.init();
-}, 120000);
-
-afterAll(async () => {
-    try { await mongoose.disconnect(); }
-    finally { await database?.stop(); }
-});
+useDatabase(Product);
 
 it('validates catalog writes, persists changes, and hides deleted products from public reads', async () => {
     const api = request(app);

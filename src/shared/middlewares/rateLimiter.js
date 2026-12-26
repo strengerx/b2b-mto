@@ -1,4 +1,4 @@
-import rateLimit, { ipKeyGenerator } from "express-rate-limit"
+import { rateLimit, ipKeyGenerator } from "express-rate-limit"
 import { TooManyRequests } from "../errors/httpErrors.js"
 
 export const createRateLimiter = ({
@@ -14,7 +14,7 @@ export const createRateLimiter = ({
         legacyHeaders: false,
 
         keyGenerator: keyGenerator || ((req) => {
-            return req.user?.id ? `user:${req.user.id}` : ipKeyGenerator(req);
+            return req.user?.id ? `user:${req.user.id}` : ipKeyGenerator(req.ip);
         }),
 
         handler: (req, res, next) => {

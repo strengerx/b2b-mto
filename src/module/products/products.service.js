@@ -63,7 +63,7 @@ class ProductService extends BaseService {
         return Product.db.transaction(async session => {
             const product = await Product.findOneAndUpdate(
                 { _id: id, deletedAt: deleted ? null : { $ne: null } },
-                { $set: { deletedAt: deleted ? new Date() : null } }, { new: true, session }
+                { $set: { deletedAt: deleted ? new Date() : null } }, { returnDocument: 'after', session }
             );
             if (!product) return this.success(null);
             if (!deleted && !product.categoryId) throw badRequest("A category is required to restore this product");

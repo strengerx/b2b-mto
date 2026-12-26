@@ -1,3 +1,4 @@
+import { logger } from "../../config/logger.js";
 import { User } from "../users/users.model.js";
 import AppError from "../../shared/errors/AppError.js";
 import { comparePassword } from "../../shared/security/bcrypt.js";
@@ -34,9 +35,7 @@ export const verifyCredentials = async ({
         identifier.length < INPUT_CONSTRAINTS.MIN_IDENTIFIER_LENGTH ||
         identifier.length > INPUT_CONSTRAINTS.MAX_IDENTIFIER_LENGTH
     ) {
-        console.warn(
-            `[AUTH] Invalid identifier length: ${identifier.length} from IP: ${identifier}`
-        );
+        logger.warn("[AUTH] Invalid identifier length");
         throw new AppError("Invalid credentials", 400);
     }
 
@@ -44,7 +43,7 @@ export const verifyCredentials = async ({
         password.length < INPUT_CONSTRAINTS.MIN_PASSWORD_LENGTH ||
         password.length > INPUT_CONSTRAINTS.MAX_PASSWORD_LENGTH
     ) {
-        console.warn("[AUTH] Invalid password length provided");
+        logger.warn("[AUTH] Invalid password length provided");
         throw new AppError("Invalid credentials", 400);
     }
 
@@ -52,7 +51,7 @@ export const verifyCredentials = async ({
     const validatedConstraints = {};
     for (const key of Object.keys(constraints)) {
         if (!VALID_CONSTRAINT_KEYS.includes(key)) {
-            console.warn(`[AUTH] Invalid constraint key attempted: ${key}`);
+            logger.warn(`[AUTH] Invalid constraint key attempted: ${key}`);
             throw new AppError("Invalid query constraints", 400);
         }
         if (constraints[key]) {
@@ -79,17 +78,17 @@ export const verifyCredentials = async ({
     const isValid = await comparePassword(password, passwordHash);
 
     if (!user || !isValid) {
-        console.warn(`[AUTH] Failed login attempt for identifier: ${normalizedIdentifier}`);
+        logger.warn("[AUTH] Failed login attempt");
         throw new AppError("Invalid email or password", 401);
     }
 
     if (user.isBlocked) {
-        console.warn(`[AUTH] Blocked account login attempt: ${user._id}`);
+        logger.warn(`[AUTH] Blocked account login attempt: ${user._id}`);
         throw new AppError("Account is blocked", 403);
     }
 
     user.password = undefined;
 
-    console.info(`[AUTH] Successful login for user: ${user._id}`);
+    logger.info(`[AUTH] Successful login for user: ${user._id}`);
     return user;
 };

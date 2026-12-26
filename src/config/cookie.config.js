@@ -1,11 +1,9 @@
-import { NODE_ENV } from "./env.js";
-
-const isProduction = NODE_ENV === "production";
+import { COOKIE_SECURE, COOKIE_SAME_SITE, REFRESH_TTL_SECONDS } from "./env.js";
 
 export const baseCookieOptions = {
     httpOnly: true,
-    secure: isProduction,              // HTTPS only in prod
-    sameSite: isProduction ? "none" : "lax"
+    secure: COOKIE_SECURE,
+    sameSite: COOKIE_SAME_SITE
 };
 
 export const refreshTokenCookie = {
@@ -13,12 +11,11 @@ export const refreshTokenCookie = {
     name: "refreshToken",
     // cookie path should cover auth endpoints (refresh + logout)
     path: "/api/v1/auth",
-    maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+    maxAge: REFRESH_TTL_SECONDS * 1000
 };
 
 export const clearRefreshTokenCookie = {
     ...baseCookieOptions,
     name: "refreshToken",
-    path: "/api/v1/auth",
-    expires: new Date(0)
+    path: "/api/v1/auth"
 };

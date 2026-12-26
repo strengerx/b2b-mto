@@ -1,19 +1,14 @@
-import { NODE_ENV } from "./env.js";
+import { NODE_ENV, CORS_ALLOWED_ORIGINS } from "./env.js";
 
 const DEV_ORIGINS = [/^http:\/\/.*\.localhost:\d+$/,
     "http://localhost:5500",
     "http://127.0.0.1:5500"
 ];
 
-const PROD_ORIGINS = [
-    /^https:\/\/strengerx\.github\.io$/,
-    /^https:\/\/.*\.strengerx\.com$/,
-    "http://localhost:5500",
-    "http://127.0.0.1:5500"
-];
+const PROD_ORIGINS = [/^https:\/\/strengerx\.github\.io$/, /^https:\/\/.*\.strengerx\.com$/];
 
-const allowedOrigins =
-    NODE_ENV === "production" ? PROD_ORIGINS : DEV_ORIGINS;
+const allowedOrigins = CORS_ALLOWED_ORIGINS ??
+    (NODE_ENV === "production" ? PROD_ORIGINS : DEV_ORIGINS);
 
 const isOriginAllowed = (origin) =>
     allowedOrigins.some((pattern) =>

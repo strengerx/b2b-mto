@@ -1,20 +1,9 @@
-import { beforeAll, afterAll, expect, it } from 'vitest';
-import { MongoMemoryReplSet } from 'mongodb-memory-server';
-import mongoose from 'mongoose';
+import { expect, it } from 'vitest';
+import { useDatabase } from './database.js';
 import Category from '../src/module/categories/categories.model.js';
 import { categoryService } from '../src/module/categories/categories.service.js';
 
-let database;
-beforeAll(async () => {
-    database = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger' } });
-    await mongoose.connect(database.getUri());
-    await Category.init();
-}, 120000);
-
-afterAll(async () => {
-    try { await mongoose.disconnect(); }
-    finally { await database?.stop(); }
-});
+useDatabase(Category);
 
 async function create(slug, parentId, name = slug) {
     const result = await categoryService.create({ name, slug, parentId });
@@ -54,4 +43,18 @@ it('rolls back deletion and reparenting on a sibling name conflict', async () =>
     await expect(categoryService.deleteWithCascade(parent)).rejects.toMatchObject({ code: 11000 });
     expect((await Category.findById(parent)).deletedAt).toBeNull();
     expect((await Category.findById(child)).parentId).toEqual(parent);
+});
+
+it('rejects query updates assigning a descendant as parent', async () => {
+    const root = await create('guard-root');
+    const child = await create('guard-child', root);
+    await expect(Category.findByIdAndUpdate(root, { parentId: child })).rejects.toThrow(/circular/i);
+});
+
+it('allows query validation when assigning a valid parent', async () => {
+    const root = await create('valid-root');
+    const child = await create('valid-child');
+    const result = await Category.findByIdAndUpdate(child, { parentId: root },
+        { runValidators: true, returnDocument: 'after' });
+    expect(result.parentId).toEqual(root);
 });

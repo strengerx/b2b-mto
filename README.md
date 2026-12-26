@@ -74,7 +74,9 @@ A health-style root endpoint is available at `/`. Swagger UI is exposed at `/api
 
 ### Cookie sessions
 
-After login, keep the refresh cookie and request `GET /api/v1/csrf-token`. Keep the cookie from that response too, and send the returned `csrfToken` as the `X-CSRF-Token` header on both `POST /api/v1/auth/refresh` and `POST /api/v1/auth/logout`. Cross-origin browser clients must use `credentials: "include"` on these requests and on login. A missing or invalid CSRF token returns `403`.
+After login, keep the refresh cookie and request `GET /api/v1/csrf-token`. Keep the cookie from that response too, and send the returned `csrfToken` as the `X-CSRF-Token` header on both `POST /api/v1/auth/refresh` and `POST /api/v1/auth/logout`. Cross-origin browser clients must use `credentials: "include"` on these requests and on login. A missing or invalid CSRF token returns `403` with code `EBADCSRFTOKEN`.
+
+The server uses [csrf-csrf](https://github.com/Psifi-Solutions/csrf-csrf) signed double-submit cookies tied to a browser nonce. Keep all HttpOnly cookies in the browser and hold the returned token in memory. Login resets the nonce; request a fresh token after login or after upgrading from csurf. Refresh rotation preserves the binding. Bearer-only endpoints do not require this header.
 
 Refresh rotates the token atomically. Send only one refresh request at a time per session: reusing a refresh token revokes the account's refresh sessions. Soft-deleted and inactive users cannot log in or refresh; previously issued access tokens remain valid until expiry.
 
@@ -112,7 +114,7 @@ Brand and category creation and updates use the parsed request body. Admins can 
 - **Helmet**
 - **CORS**
 - **express-rate-limit**
-- **Swagger UI + swagger-jsdoc**
+- **Swagger UI + static OpenAPI specification**
 - **Vitest / Supertest**
 
 ## Getting started
@@ -125,10 +127,34 @@ Brand and category creation and updates use the parsed request body. Admins can 
 ### Install
 
 ```bash
-npm install
+npm ci
 ```
 
-Copy `.env.example` to your local environment configuration and provide the required database, authentication, server, and security settings.
+Copy [.env.example](.env.example) to .env. Generate **three distinct secrets**, one each for JWT_ACCESS_SECRET, JWT_REFRESH_SECRET and CSRF_SECRET. Run this command separately for each and store the results outside version control:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Startup rejects missing, duplicate or short secrets (minimum 32 characters). Set token lifetimes in seconds (defaults: 3600 access, 604800 refresh). Refresh cookie and database expiry follow the refresh lifetime. LOG_LEVEL accepts error, warn, info or debug. TRUST_PROXY_HOPS defaults to zero; only set a positive count for a known, fixed trusted proxy chain. CORS_ALLOWED_ORIGINS is a JSON array of exact HTTP(S) origins with no trailing slash. Configure it explicitly in production; localhost is no longer a production default. Production requires secure cookies. SameSite defaults to none in production and lax otherwise; none requires HTTPS.
+
+### Local MongoDB replica set
+
+Use an empty data directory and a free port. In the first terminal:
+
+```bash
+mkdir .local-mongo
+mongod --dbpath .local-mongo --replSet rs0 --bind_ip 127.0.0.1 --port 27017
+```
+
+In another terminal, initialize the replica set **once** and wait for the second command to return true:
+
+```bash
+mongosh "mongodb://127.0.0.1:27017" --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
+mongosh "mongodb://127.0.0.1:27017" --eval 'db.hello().isWritablePrimary'
+```
+
+Use the sample MONGO_URI. On later starts only restart mongod with the same flags. Production needs a transaction-capable replica set or sharded cluster with writable primary, sessions and transaction permissions. Startup checks the MongoDB hello response before listening; standalone servers are rejected. No data migration is required.
 
 ### Development
 
@@ -147,10 +173,12 @@ npm start
 Run the Vitest suite once:
 
 ```bash
-npm test -- --run
+npm run lint
+npm test
+npm run test:watch  # optional interactive mode
 ```
 
-Supertest and MongoDB Memory Server are available for API/integration testing without depending on a long-lived external test database.
+Tests use a disposable one-node WiredTiger replica set, two workers at most, and an isolated database per integration suite. The first run needs access to the MongoDB binary download or an approved local binary via MONGOMS_SYSTEM_BINARY. Test configuration does not read the development .env. See the [phase records](docs/stabilization/README.md) for verification commands.
 
 ## API documentation
 
@@ -200,7 +228,6 @@ Before deploying to production, review all security configuration for your deplo
 - Add pagination, filtering, sorting, and search contracts for catalog endpoints
 - Document authentication/session lifecycle and token storage strategy
 - Add OpenAPI examples for every public endpoint
-- Separate test configuration and test database lifecycle from development configuration
 - Add health/readiness endpoints for production orchestration
 
 ## Development philosophy

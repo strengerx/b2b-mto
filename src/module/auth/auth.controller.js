@@ -1,3 +1,4 @@
+import { resetCsrfSession } from "../../shared/middlewares/csrfProtection.js";
 import { refreshTokenCookie, clearRefreshTokenCookie } from "../../config/cookie.config.js";
 import { success } from "../../shared/responses/apiResponse.js";
 import catchAsync from "../../shared/utils/catchAsync.js";
@@ -15,22 +16,23 @@ export const login = catchAsync(async (req, res) => {
     await storeRefreshToken({
         userId: user._id,
         jti: refreshTokenMeta.jti,
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        expiresAt: new Date(Date.now() + refreshTokenCookie.maxAge),
         ip: req.ip,
         userAgent: req.headers["user-agent"]
     });
 
+    resetCsrfSession(req, res);
     res.cookie(refreshTokenCookie.name, refreshToken, { ...refreshTokenCookie });
     return success(res, { accessToken }, "Authentication successful");
 });
 
-export const logout = catchAsync(async (req, res, next) => {
+export const logout = catchAsync(async (req, res) => {
     const refreshJwt = req.cookies?.[refreshTokenCookie.name];
 
     if (refreshJwt) {
         try {
             await revokeRefreshToken(refreshJwt);
-        } catch (err) {
+        } catch {
             // ignore - still clear cookie
         }
     }
@@ -49,7 +51,7 @@ export const refresh = catchAsync(async (req, res, next) => {
     let payload;
     try {
         payload = verifyRefreshToken(refreshJwt);
-    } catch (err) {
+    } catch {
         return next(unauthorized("Invalid or expired refresh token"));
     }
 
@@ -66,7 +68,7 @@ export const refresh = catchAsync(async (req, res, next) => {
         oldJti: payload.jti,
         newJti: refreshTokenMeta.jti,
         userId: user._id,
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        expiresAt: new Date(Date.now() + refreshTokenCookie.maxAge),
         ip: req.ip,
         userAgent: req.headers["user-agent"]
     });

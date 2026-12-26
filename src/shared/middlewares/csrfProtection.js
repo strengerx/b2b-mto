@@ -1,12 +1,29 @@
-import csurf from 'csurf';
-import { NODE_ENV } from '../../config/env.js';
+import { randomUUID } from 'node:crypto';
+import { doubleCsrf } from 'csrf-csrf';
+import { baseCookieOptions } from '../../config/cookie.config.js';
+import { CSRF_SECRET } from '../../config/env.js';
 
-const csrfMiddleware = csurf({
-    cookie: {
-        httpOnly: true,
-        secure: NODE_ENV === 'production',
-        sameSite: NODE_ENV === 'production' ? 'none' : 'lax'
-    }
+const prefix = baseCookieOptions.secure ? '__Host-' : '';
+const binding = prefix + 'csrfSession';
+const options = { ...baseCookieOptions, path: '/' };
+
+// The refresh JWT rotates and its path excludes /csrf-token. Bind to a
+// separate browser nonce that changes at login but survives rotation.
+export function resetCsrfSession(req, res) {
+    req.cookies[binding] = randomUUID();
+    res.cookie(binding, req.cookies[binding], options);
+}
+
+const { doubleCsrfProtection, generateCsrfToken } = doubleCsrf({
+    getSecret: () => CSRF_SECRET,
+    getSessionIdentifier: req => req.cookies[binding] ?? '',
+    cookieName: prefix + 'csrfToken',
+    cookieOptions: options
 });
 
-export default csrfMiddleware;
+export function issueCsrfToken(req, res) {
+    if (!req.cookies[binding]) resetCsrfSession(req, res);
+    res.set('Cache-Control', 'no-store').json({ csrfToken: generateCsrfToken(req, res) });
+}
+
+export default doubleCsrfProtection;

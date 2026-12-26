@@ -4,6 +4,7 @@ import { mapDbError } from "./dbErrorMap.js"
 import AppError from "./AppError.js"
 
 const errorHandler = (err, req, res, next) => {
+    if (res.headersSent) return next(err);
     if (err.code === "EBADCSRFTOKEN") {
         err = new AppError("Invalid CSRF token", 403, null, { code: "EBADCSRFTOKEN" });
     }

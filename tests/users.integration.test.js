@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
-import mongoose from 'mongoose';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { useDatabase } from './database.js';
 import app from '../src/app.js';
 import { User } from '../src/module/users/users.model.js';
 
@@ -18,48 +17,37 @@ describe('Users Module - Integration Tests', () => {
     // TEST SCENARIO 1: Complete User Lifecycle
     // ═══════════════════════════════════════════════════════════════
     describe('Scenario 1: Complete user lifecycle', () => {
+        useDatabase(User);
         it('persists profile and admin updates, soft deletion, and restoration', async () => {
-            const database = await MongoMemoryServer.create({
-                instance: { storageEngine: 'wiredTiger' }
-            });
-            try {
-                await mongoose.connect(database.getUri());
-                const api = request(app);
-                const users = '/api/v1/users';
-                const password = 'SamplePass123';
-                const admin = await User.create({ name: 'Admin', email: 'admin@example.test', password, role: 'ADMIN' });
-                const email = 'client@example.test';
-                const registration = await api.post(users)
-                    .send({ name: 'Client', email, password }).expect(201);
-                const target = users + '/' + registration.body.data._id;
-                async function login(email) {
-                    const response = await api.post('/api/v1/auth/login').send({ email, password }).expect(200);
-                    return 'Bearer ' + response.body.data.accessToken;
-                }
-                const clientAuth = await login(email);
-                const adminAuth = await login(admin.email);
-                await api.patch(users + '/me').set('Authorization', clientAuth)
-                    .send({ name: 'Updated', role: 'MANAGER' }).expect(200);
-                const profile = await api.get(users + '/me').set('Authorization', clientAuth).expect(200);
-                expect(profile.body.data).toMatchObject({ name: 'Updated', role: 'CLIENT' });
-
-                await api.patch(target).set('Authorization', adminAuth).send({ role: 'MANAGER' }).expect(200);
-                const updated = await api.get(target).set('Authorization', adminAuth).expect(200);
-                expect(updated.body.data.role).toBe('MANAGER');
-
-                await api.delete(target).set('Authorization', adminAuth).expect(200);
-                await api.get(target).set('Authorization', adminAuth).expect(404);
-                await api.post(target + '/restore').set('Authorization', adminAuth).expect(200);
-                const restored = await api.get(target).set('Authorization', adminAuth).expect(200);
-                expect(restored.body.data).toMatchObject({ email, role: 'MANAGER' });
-            } finally {
-                try {
-                    await mongoose.disconnect();
-                } finally {
-                    await database.stop();
-                }
+            const api = request(app);
+            const users = '/api/v1/users';
+            const password = 'SamplePass123';
+            const admin = await User.create({ name: 'Admin', email: 'admin@example.test', password, role: 'ADMIN' });
+            const email = 'client@example.test';
+            const registration = await api.post(users)
+                .send({ name: 'Client', email, password }).expect(201);
+            const target = users + '/' + registration.body.data._id;
+            async function login(email) {
+                const response = await api.post('/api/v1/auth/login').send({ email, password }).expect(200);
+                return 'Bearer ' + response.body.data.accessToken;
             }
-        }, 120000);
+            const clientAuth = await login(email);
+            const adminAuth = await login(admin.email);
+            await api.patch(users + '/me').set('Authorization', clientAuth)
+                .send({ name: 'Updated', role: 'MANAGER' }).expect(200);
+            const profile = await api.get(users + '/me').set('Authorization', clientAuth).expect(200);
+            expect(profile.body.data).toMatchObject({ name: 'Updated', role: 'CLIENT' });
+
+            await api.patch(target).set('Authorization', adminAuth).send({ role: 'MANAGER' }).expect(200);
+            const updated = await api.get(target).set('Authorization', adminAuth).expect(200);
+            expect(updated.body.data.role).toBe('MANAGER');
+
+            await api.delete(target).set('Authorization', adminAuth).expect(200);
+            await api.get(target).set('Authorization', adminAuth).expect(404);
+            await api.post(target + '/restore').set('Authorization', adminAuth).expect(200);
+            const restored = await api.get(target).set('Authorization', adminAuth).expect(200);
+            expect(restored.body.data).toMatchObject({ email, role: 'MANAGER' });
+        });
     });
 
     // ═══════════════════════════════════════════════════════════════
@@ -382,7 +370,7 @@ describe('Users Module - Integration Tests', () => {
 
             const page = 1;
             const limit = 10;
-            const paginatedUsers = sortedUsers.slice(0, limit);
+            const paginatedUsers = sortedUsers.slice((page - 1) * limit, page * limit);
 
             expect(paginatedUsers).toHaveLength(10);
             expect(paginatedUsers[0].name).toBe('User 25');
@@ -440,10 +428,8 @@ describe('Users Module - Integration Tests', () => {
                 { ...createUser(), _id: '3', name: 'User 3', email: 'user3@example.com', deletedAt: null }
             ];
 
-            const includeDeleted = true;
             const allUsers = users; // Return all
 
-            const excludeDeleted = false;
             const activeOnly = users.filter(u => !u.deletedAt);
 
             expect(allUsers).toHaveLength(3);

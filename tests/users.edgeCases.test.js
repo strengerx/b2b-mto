@@ -44,8 +44,7 @@ describe('Users Module - Edge Cases and Error Scenarios', () => {
             ];
 
             names.forEach(name => {
-                const isValid = /^[a-zA-Z\s'-]+$/.test(name);
-                // Some might be invalid depending on business logic
+                expect(userSchema.body.shape.name.safeParse(name).success).toBe(true);
             });
         });
 
@@ -230,7 +229,6 @@ describe('Users Module - Edge Cases and Error Scenarios', () => {
         it('should handle single item', () => {
             const total = 1;
             const limit = 10;
-            const page = 1;
             const pages = Math.ceil(total / limit);
 
             expect(pages).toBe(1);
@@ -298,7 +296,7 @@ describe('Users Module - Edge Cases and Error Scenarios', () => {
             const safeTerm = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
             const results = users.filter(u =>
-                u.email.includes(searchTerm)
+                new RegExp(safeTerm).test(u.email)
             );
 
             expect(results).toHaveLength(0);
@@ -321,17 +319,8 @@ describe('Users Module - Edge Cases and Error Scenarios', () => {
                 return { email: userEmail };
             };
 
-            try {
-                // Simulate concurrent requests
-                const [user1, user2] = await Promise.all([
-                    createUser(email),
-                    createUser(email)
-                ]).catch(e => [null, null]);
-
-                // At least one should fail (or last write wins)
-            } catch (err) {
-                expect(err.message).toBe('Duplicate email');
-            }
+            await expect(Promise.all([createUser(email), createUser(email)]))
+                .rejects.toThrow('Duplicate email');
         });
 
         it('should handle concurrent deletes', async () => {
