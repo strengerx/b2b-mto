@@ -1,3 +1,4 @@
+import { logger } from '../../config/logger.js';
 import { ZodError } from 'zod';
 import { sendResponse } from '../utils/response.js';
 import { mapDbError } from './dbErrorMap.js';
@@ -24,9 +25,13 @@ function normalize(err) {
 export default function errorHandler(err, req, res, next) {
     if (res.headersSent) return next(err);
     const error = normalize(err);
-    return sendResponse({
+    const result = sendResponse({
         res, statusCode: error.statusCode, status: error.status, message: error.message,
         errors: error.details, code: error.code,
         meta: { path: req.originalUrl, method: req.method }
     });
+    // Embedded routers may use this handler without the application request logger.
+    if (error.statusCode >= 500 && !res.locals.requestId)
+        logger.error('http.error', { requestId: res.get('X-Request-ID'), status: error.statusCode, code: res.locals.errorCode });
+    return result;
 }
