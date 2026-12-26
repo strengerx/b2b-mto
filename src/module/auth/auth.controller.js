@@ -8,7 +8,7 @@ import { storeRefreshToken, revokeRefreshToken, rotateRefreshToken } from "./tok
 import { unauthorized } from "../../shared/errors/httpErrors.js";
 
 export const login = catchAsync(async (req, res) => {
-    const credentials = { identifier: req.body.email, password: req.body.password };
+    const credentials = { identifier: req.validated.body.email, password: req.validated.body.password };
     const user = await authService.verifyCredentials(credentials);
 
     const { accessToken, refreshToken, refreshTokenMeta } = generateTokens(user);

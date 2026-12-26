@@ -20,7 +20,7 @@ const formatUser = (user) => {
 ============================================================ */
 
 export const index = catchAsync(async (req, res) => {
-    const result = await userService.findAll(req.query, USER_FIELDS.public, { includeDeleted: res.locals?.includeDeleted });
+    const result = await userService.findAll(req.validated.query, USER_FIELDS.public, { includeDeleted: res.locals?.includeDeleted });
     return success(res, result.data.map(formatUser), "All users", 200, result.meta);
 });
 
@@ -51,7 +51,7 @@ export const me = catchAsync(async (req, res) => {
 ============================================================ */
 
 export const updateMe = catchAsync(async (req, res) => {
-    const allowedUpdates = pickFields(req.body, USER_FIELDS.update);
+    const allowedUpdates = pickFields(req.validated.body, USER_FIELDS.update);
     const result = await userService.updateById(req.user.id, allowedUpdates);
     if (!result.data) throw new AppError("User not found", 404);
     return success(res, formatUser(result.data), "Profile updated");
@@ -63,7 +63,7 @@ export const updateMe = catchAsync(async (req, res) => {
 ============================================================ */
 
 export const show = catchAsync(async (req, res) => {
-    const result = await userService.findById(req.params.id);
+    const result = await userService.findById(req.validated.params.id, { includeDeleted: res.locals?.includeDeleted });
     if (!result.data) throw new AppError("User not found", 404);
     return success(res, formatUser(result.data), "User retrieved");
 });
@@ -74,8 +74,8 @@ export const show = catchAsync(async (req, res) => {
 ============================================================ */
 
 export const update = catchAsync(async (req, res) => {
-    const allowedUpdates = pickFields(req.body, [...USER_FIELDS.update, ...USER_FIELDS.roleUpdate]);
-    const result = await userService.updateById(req.params.id, allowedUpdates);
+    const allowedUpdates = pickFields(req.validated.body, [...USER_FIELDS.update, ...USER_FIELDS.roleUpdate]);
+    const result = await userService.updateById(req.validated.params.id, allowedUpdates);
 
     if (!result.data)
         throw new AppError("User not found", 404);
@@ -96,7 +96,7 @@ export const destroy = catchAsync(async (req, res) => {
 
     const result =
         await userService.deleteById(
-            req.params.id
+            req.validated.params.id
         );
 
     if (!result?.data)
@@ -118,7 +118,7 @@ export const restore = catchAsync(async (req, res) => {
 
     const result =
         await userService.restoreById(
-            req.params.id
+            req.validated.params.id
         );
 
     if (!result?.data)

@@ -26,7 +26,7 @@ const formatBrand = (brand) => {
  * GET /brands
  */
 export const index = catchAsync(async (req, res) => {
-    const query = req.validated?.query || {};
+    const query = req.validated.query;
     const result = await brandsService.findAll(query, BRAND_FIELDS.public, { includeDeleted: res.locals?.includeDeleted });
     return success(res, result.data.map(formatBrand), "Brands retrieved", 200, result.meta);
 });
@@ -36,7 +36,7 @@ export const index = catchAsync(async (req, res) => {
  */
 export const search = catchAsync(async (req, res) => {
 
-    const result = await brandsService.search(req.query);
+    const result = await brandsService.search(req.validated.query);
     return success(res, result.data.map(formatBrand), "Search results", 200, result.meta);
 });
 
@@ -46,7 +46,7 @@ export const search = catchAsync(async (req, res) => {
 export const getFeatured = catchAsync(async (req, res) => {
 
     const result =
-        await brandsService.getFeatured(req.query);
+        await brandsService.getFeatured(req.validated.query);
 
     return success(
         res,
@@ -63,7 +63,7 @@ export const getFeatured = catchAsync(async (req, res) => {
 export const getVerified = catchAsync(async (req, res) => {
 
     const result =
-        await brandsService.getVerified(req.query);
+        await brandsService.getVerified(req.validated.query);
 
     return success(
         res,
@@ -80,7 +80,7 @@ export const getVerified = catchAsync(async (req, res) => {
 export const getTrending = catchAsync(async (req, res) => {
 
     const result =
-        await brandsService.getTrending(req.query);
+        await brandsService.getTrending(req.validated.query);
 
     return success(
         res,
@@ -98,14 +98,14 @@ export const getByCountry = catchAsync(async (req, res) => {
 
     const result =
         await brandsService.getByCountry(
-            req.params.country,
-            req.query
+            req.validated.params.country,
+            req.validated.query
         );
 
     return success(
         res,
         result.data.map(formatBrand),
-        `Brands from ${req.params.country}`,
+        `Brands from ${req.validated.params.country}`,
         200,
         result.meta
     );
@@ -117,7 +117,7 @@ export const getByCountry = catchAsync(async (req, res) => {
 export const getTop = catchAsync(async (req, res) => {
 
     const result =
-        await brandsService.getTopByProductCount(req.query);
+        await brandsService.getTopByProductCount(req.validated.query);
 
     return success(
         res,
@@ -134,13 +134,13 @@ export const getTop = catchAsync(async (req, res) => {
 export const show = catchAsync(async (req, res) => {
 
     const result =
-        await brandsService.findById(req.params.id);
+        await brandsService.findById(req.validated.params.id, { includeDeleted: res.locals?.includeDeleted });
 
     if (!result.data) {
         throw new AppError("Brand not found", 404);
     }
 
-    await brandsService.incrementViews(req.params.id);
+    if (!res.locals.includeDeleted) await brandsService.incrementViews(req.validated.params.id);
 
     return success(
         res,
@@ -178,7 +178,7 @@ export const update = catchAsync(async (req, res) => {
 
     const result =
         await brandsService.updateById(
-            req.params.id,
+            req.validated.params.id,
             allowedUpdates
         );
 
@@ -199,7 +199,7 @@ export const update = catchAsync(async (req, res) => {
 export const destroy = catchAsync(async (req, res) => {
 
     const result =
-        await brandsService.deleteById(req.params.id);
+        await brandsService.deleteById(req.validated.params.id);
 
     if (!result.data) {
         throw new AppError("Brand not found", 404);
@@ -218,7 +218,7 @@ export const destroy = catchAsync(async (req, res) => {
 export const restore = catchAsync(async (req, res) => {
 
     const result =
-        await brandsService.restoreById(req.params.id);
+        await brandsService.restoreById(req.validated.params.id);
 
     if (!result?.data) {
         throw new AppError(
@@ -244,7 +244,7 @@ export const restore = catchAsync(async (req, res) => {
 export const verifyBrand = catchAsync(async (req, res) => {
 
     const result =
-        await brandsService.verify(req.params.id);
+        await brandsService.verify(req.validated.params.id);
 
     if (!result.data)
         throw new AppError("Brand not found", 404);
@@ -265,7 +265,7 @@ export const verifyBrand = catchAsync(async (req, res) => {
 export const unverifyBrand = catchAsync(async (req, res) => {
 
     const result =
-        await brandsService.unverify(req.params.id);
+        await brandsService.unverify(req.validated.params.id);
 
     if (!result.data)
         throw new AppError("Brand not found", 404);
@@ -285,18 +285,12 @@ export const unverifyBrand = catchAsync(async (req, res) => {
  */
 export const updatePopularity = catchAsync(async (req, res) => {
 
-    const { score } = req.body;
+    const { score } = req.validated.body;
 
-    if (typeof score !== "number" || score < 0) {
-        throw new AppError(
-            "Score must be a non-negative number",
-            422
-        );
-    }
 
     const result =
         await brandsService.updatePopularityScore(
-            req.params.id,
+            req.validated.params.id,
             score
         );
 

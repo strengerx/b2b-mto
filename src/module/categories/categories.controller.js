@@ -21,7 +21,7 @@ const formatCategory = (category) => {
  * GET /categories
  */
 export const index = catchAsync(async (req, res) => {
-    const result = await categoryService.findAll(req.query, CATEGORY_FIELDS.public, { includeDeleted: res.locals?.includeDeleted });
+    const result = await categoryService.findAll(req.validated.query, CATEGORY_FIELDS.public, { includeDeleted: res.locals?.includeDeleted });
     return success(res, result.data.map(formatCategory), "All categories", 200, result.meta);
 });
 
@@ -29,7 +29,7 @@ export const index = catchAsync(async (req, res) => {
  * GET /categories/:id
  */
 export const show = catchAsync(async (req, res) => {
-    const result = await categoryService.findById(req.params.id);
+    const result = await categoryService.findById(req.validated.params.id, { includeDeleted: res.locals?.includeDeleted });
     if (!result.data) throw new AppError("Category not found", 404);
     return success(res, formatCategory(result.data), "Category details");
 });
@@ -47,7 +47,7 @@ export const store = catchAsync(async (req, res) => {
  */
 export const update = catchAsync(async (req, res) => {
     const allowedUpdates = pickFields(req.validated.body, CATEGORY_FIELDS.update);
-    const result = await categoryService.updateById(req.params.id, allowedUpdates);
+    const result = await categoryService.updateById(req.validated.params.id, allowedUpdates);
     if (!result.data) throw new AppError("Category not found", 404);
     return success(res, formatCategory(result.data), "Category updated successfully");
 });
@@ -56,8 +56,8 @@ export const update = catchAsync(async (req, res) => {
  * DELETE /categories/:id
  */
 export const destroy = catchAsync(async (req, res) => {
-    const { cascade = "moveUp" } = req.query;
-    const result = await categoryService.deleteWithCascade(req.params.id, cascade);
+    const { cascade = "moveUp" } = req.validated.query;
+    const result = await categoryService.deleteWithCascade(req.validated.params.id, cascade);
     if (!result?.data) throw new AppError("Category not found", 404);
     return success(res, null, "Category deleted successfully");
 });
@@ -78,7 +78,7 @@ export const getFullTree = catchAsync(async (req, res) => {
  * GET /categories/:id/breadcrumb
  */
 export const getBreadcrumb = catchAsync(async (req, res) => {
-    const result = await categoryService.getBreadcrumb(req.params.id);
+    const result = await categoryService.getBreadcrumb(req.validated.params.id);
     return success(res, result.data, "Breadcrumb retrieved");
 });
 
@@ -86,7 +86,7 @@ export const getBreadcrumb = catchAsync(async (req, res) => {
  * GET /categories/:id/children
  */
 export const getChildren = catchAsync(async (req, res) => {
-    const result = await categoryService.getChildren(req.params.id);
+    const result = await categoryService.getChildren(req.validated.params.id);
     if (!result.data.length) {
         return success(res, [], "No subcategories found");
     }
@@ -97,7 +97,7 @@ export const getChildren = catchAsync(async (req, res) => {
  * GET /categories/:id/descendants
  */
 export const getDescendants = catchAsync(async (req, res) => {
-    const result = await categoryService.getAllDescendants(req.params.id);
+    const result = await categoryService.getAllDescendants(req.validated.params.id);
     if (!result.data.length) {
         return success(res, [], "No descendants found");
     }
@@ -108,7 +108,7 @@ export const getDescendants = catchAsync(async (req, res) => {
  * GET /categories/:id/tree
  */
 export const getSubtree = catchAsync(async (req, res) => {
-    const subtree = await categoryService.buildCategoryTree(req.params.id);
+    const subtree = await categoryService.buildCategoryTree(req.validated.params.id);
     if (!subtree) throw new AppError("Category not found", 404);
     return success(res, subtree, "Category subtree retrieved");
 });

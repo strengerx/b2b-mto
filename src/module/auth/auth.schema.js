@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 export const loginSchema = {
-    body: z.object({
+    body: z.strictObject({
         email: z
             .string()
             .trim()

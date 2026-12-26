@@ -1,30 +1,30 @@
-export const validate = (schema) => (req, res, next) => {
-    try {
+import { z } from 'zod';
+import { booleanParam } from '../services/listQuery.js';
 
-        const validated = {};
-
-        if (schema.body) {
-            validated.body = schema.body.parse(req.body);
-        }
-
-        if (schema.query) {
-            validated.query = schema.query.parse(req.query);
-        }
-
-        if (schema.params) {
-            validated.params = schema.params.parse(req.params);
-        }
-
-        /**
-         * ✅ DO NOT overwrite Express properties
-         * req.body / req.query / req.params
-         */
-
-        req.validated = validated;
-
-        next();
-
-    } catch (err) {
-        next(err);
-    }
+const empty = z.strictObject({});
+export const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid resource identifier');
+export const resource = { params: z.strictObject({ id: objectId }) };
+export const preview = {
+    ...resource,
+    query: z.strictObject({ includeDeleted: booleanParam.optional() })
 };
+
+export const nonEmpty = schema => schema.refine(value => Object.keys(value).length > 0, {
+    message: 'Provide at least one field'
+});
+
+// Unspecified request sections are empty, not unrestricted. Never overwrite
+// Express 5's query getter or pass unparsed values through to controllers.
+export const validate = ({ params = empty, query = empty, body = empty.optional() } = {}) =>
+    (req, res, next) => {
+        try {
+            req.validated = {
+                params: params.parse(req.params),
+                query: query.parse(req.query),
+                body: body.parse(req.body)
+            };
+            next();
+        } catch (error) {
+            next(error);
+        }
+    };

@@ -2,7 +2,7 @@ import { listQuery } from "../../shared/services/listQuery.js";
 import { z } from "zod";
 import { PRODUCT_UNITS, FULFILLMENT_MODES } from "./products.constants.js";
 
-const objectId = z.string().regex(/^[a-f0-9]{24}$/i, "Invalid catalog ID");
+import { objectId } from "../../shared/middlewares/validate.js";
 const shortText = max => z.string().trim().min(1).max(max);
 const fields = z.strictObject({
     sku: shortText(64).toUpperCase(),

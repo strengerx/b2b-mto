@@ -1,8 +1,8 @@
 import { deletedAccess } from "../../shared/middlewares/deletedAccess.js";
 import { Router } from "express";
 import * as categoryController from "./categories.controller.js";
-import { validate } from "../../shared/middlewares/validate.js";
-import { categorySchema, updateCategorySchema } from "./categories.schema.js";
+import { validate, resource, preview } from "../../shared/middlewares/validate.js";
+import { categorySchema, updateCategorySchema, listCategories, deleteCategory } from "./categories.schema.js";
 import { authenticate } from "../../shared/middlewares/authenticate.js";
 import authorize from "../../shared/middlewares/authorize.js";
 import { createRateLimiter } from "../../shared/middlewares/rateLimiter.js";
@@ -28,10 +28,10 @@ const router = Router();
  */
 
 // Get complete hierarchical tree
-router.get("/tree/full", categoryController.getFullTree);
+router.get("/tree/full", validate(), categoryController.getFullTree);
 
 // List all categories with pagination
-router.get("/", deletedAccess, categoryController.index);
+router.get("/", validate(listCategories), deletedAccess, categoryController.index);
 
 /**
  * ============================================================================
@@ -44,7 +44,7 @@ router.get(
     "/admin/integrity-check",
     authenticate,
     authorize([ROLES.ADMIN]),
-    categoryController.checkIntegrity
+    validate(), categoryController.checkIntegrity
 );
 
 /**
@@ -54,19 +54,19 @@ router.get(
  */
 
 // Get category details
-router.get("/:id", categoryController.show);
+router.get("/:id", validate(preview), deletedAccess, categoryController.show);
 
 // Get breadcrumb for category
-router.get("/:id/breadcrumb", categoryController.getBreadcrumb);
+router.get("/:id/breadcrumb", validate(resource), categoryController.getBreadcrumb);
 
 // Get direct children
-router.get("/:id/children", categoryController.getChildren);
+router.get("/:id/children", validate(resource), categoryController.getChildren);
 
 // Get all descendants
-router.get("/:id/descendants", categoryController.getDescendants);
+router.get("/:id/descendants", validate(resource), categoryController.getDescendants);
 
 // Get subtree (this category + all children hierarchically)
-router.get("/:id/tree", categoryController.getSubtree);
+router.get("/:id/tree", validate(resource), categoryController.getSubtree);
 
 /**
  * ============================================================================
@@ -90,7 +90,7 @@ router.patch(
     authenticate,
     authorize([ROLES.ADMIN]),
     categoryUpdateLimiter,
-    validate(updateCategorySchema),
+    validate({ ...resource, ...updateCategorySchema }),
     categoryController.update
 );
 
@@ -100,6 +100,7 @@ router.delete(
     authenticate,
     authorize([ROLES.ADMIN]),
     categoryUpdateLimiter,
+    validate({ ...resource, ...deleteCategory }),
     categoryController.destroy
 );
 

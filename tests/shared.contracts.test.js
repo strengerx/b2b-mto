@@ -1,4 +1,4 @@
-import { beforeEach, it, expect, vi } from 'vitest';
+import { beforeAll, beforeEach, it, expect, vi } from 'vitest';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { useDatabase } from './database.js';
@@ -10,9 +10,16 @@ import Brand from '../src/module/brands/brands.model.js';
 import { brandsService as brands } from '../src/module/brands/brands.service.js';
 import { categoryService as categories } from '../src/module/categories/categories.service.js';
 import { productsService as products } from '../src/module/products/products.service.js';
+import { User } from '../src/module/users/users.model.js';
 import { signAccessToken } from '../src/shared/security/jwt.js';
 
-useDatabase(Brand, categories.model, products.model);
+useDatabase(User, Brand, categories.model, products.model);
+beforeAll(async () => {
+    await User.insertMany([
+        { _id: '507f1f77bcf86cd799439011', role: 'ADMIN', name: 'Admin', email: 'actor@example.test', password: 'unused' },
+        { _id: '507f1f77bcf86cd799439012', role: 'CLIENT', name: 'Client', email: 'actor2@example.test', password: 'unused' }
+    ]);
+});
 beforeEach(async () => {
     await Brand.deleteMany({});
     await categories.model.deleteMany({});
@@ -28,7 +35,7 @@ async function seedBrands() {
 
 const api = request(app);
 const path = '/api/v1/brands';
-const admin = 'Bearer ' + signAccessToken({ _id: 'admin', role: 'ADMIN' });
+const admin = 'Bearer ' + signAccessToken({ _id: '507f1f77bcf86cd799439011', role: 'ADMIN' });
 const create = async slug => (await brands.create({ name: slug, slug })).data;
 
 it('BASE-11 returns stable empty pagination and success fields', async () => {
@@ -48,7 +55,7 @@ it('BASE-01..06 reads and conditionally changes state, with admin-only deleted l
     await api.get(target).expect(404);
     expect((await brands.updateById(id, { name: 'ignored' })).data).toBeNull();
     await api.get(path + '?includeDeleted=true').expect(401);
-    const client = 'Bearer ' + signAccessToken({ _id: 'client', role: 'CLIENT' });
+    const client = 'Bearer ' + signAccessToken({ _id: '507f1f77bcf86cd799439012', role: 'CLIENT' });
     await api.get(path + '?includeDeleted=true').set('Authorization', client).expect(403);
     const all = await api.get(path + '?includeDeleted=true').set('Authorization', admin).expect(200);
     expect(all.body.data.some(b => b._id === id)).toBe(true);
@@ -204,9 +211,9 @@ it('validates user role filters and category filters against persisted records',
     expect(list.body.data.map(item => item.slug)).toEqual(['child']);
     const users = '/api/v1/users';
     await api.post(users).send({ name: 'Client', email: 'client@example.test', password: 'ExamplePass123' }).expect(201);
-    const clients = await api.get(users).set('Authorization', admin).query({ role: 'CLIENT' }).expect(200);
+    const clients = await api.get(users).set('Authorization', admin).query({ role: 'CLIENT', search: 'client@example.test' }).expect(200);
     expect(clients.body.meta.total).toBe(1);
-    const admins = await api.get(users).set('Authorization', admin).query({ role: 'ADMIN' }).expect(200);
+    const admins = await api.get(users).set('Authorization', admin).query({ role: 'ADMIN', search: 'client@example.test' }).expect(200);
     expect(admins.body.meta.total).toBe(0);
     await api.get(users).set('Authorization', admin).query({ role: 'invalid' }).expect(422);
 });

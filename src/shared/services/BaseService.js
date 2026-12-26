@@ -28,6 +28,14 @@ export class BaseService {
 
     domainFilters() { return {}; }
 
+    visibilityFilter() { return this.defaultFilter; }
+
+    async visibleQuery(filter, includeDeleted, session) {
+        if (includeDeleted) return filter;
+        const visibility = await this.visibilityFilter(session);
+        return Object.keys(visibility).length ? { $and: [filter, visibility] } : filter;
+    }
+
     buildOptions(query = {}) {
         const parsed = this.querySchema.parse(query);
         const { page, limit } = parsed;
@@ -38,7 +46,6 @@ export class BaseService {
         const { search, includeDeleted = false } = parsed;
         if (includeDeleted && !options.includeDeleted) throw forbidden('Insufficient permissions');
         const filter = {
-            ...this.defaultFilter,
             ...this.domainFilters(parsed),
             ...options.filter
         };
@@ -56,8 +63,9 @@ export class BaseService {
     async findAll(query = {}, columns = [], options = {}) {
         if (Array.isArray(options)) options = { populate: options };
         const { parsed, page, limit, skip, sort } = this.buildOptions(query);
-        const { filter } = this.buildFilter(parsed, options);
+        const { filter: requested, includeDeleted } = this.buildFilter(parsed, options);
         const session = options.session ?? null;
+        const filter = await this.visibleQuery(requested, includeDeleted, session);
         const rows = this.model.find(filter).session(session).sort(options.sort ?? sort).skip(skip).limit(limit);
         if (columns.length) rows.select(columns);
         for (const field of options.populate ?? []) rows.populate(field);
@@ -74,7 +82,8 @@ export class BaseService {
     async findById(id, { includeDeleted = false, session = null } = {}) {
         const filter = { _id: id };
         if (this.softDelete && !includeDeleted) filter.deletedAt = null;
-        return this.success(await this.model.findOne(filter).session(session));
+        const visible = await this.visibleQuery(filter, includeDeleted, session);
+        return this.success(await this.model.findOne(visible).session(session));
     }
 
     async create(payload, { session } = {}) {

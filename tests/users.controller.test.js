@@ -31,7 +31,7 @@ const createMockReqRes = () => {
     const req = {
         query: {},
         body: {},
-        get validated() { return { body: this.body }; },
+        get validated() { return { body: this.body, query: this.query, params: this.params }; },
         params: {},
         user: { id: 'user123', role: 'ADMIN' }
     };
@@ -416,7 +416,7 @@ describe('Users Controller', () => {
 
             await usersController.show(req, res);
 
-            expect(userService.findById).toHaveBeenCalledWith('user-456');
+            expect(userService.findById).toHaveBeenCalledWith('user-456', { includeDeleted: undefined });
             expect(res.status).toHaveBeenCalledWith(200);
         });
 

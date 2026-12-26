@@ -10,7 +10,7 @@ export default class BrandsService extends BaseService {
             searchFields: ["name", "description", "labels"],
             softDelete: true,
             defaultSort: "order",
-            defaultFilter: { "status.isActive": true }
+            defaultFilter: { isActive: { $ne: false }, "status.isActive": true }
         });
     }
 
@@ -59,6 +59,13 @@ export default class BrandsService extends BaseService {
             filter,
             sort: search ? { score: { $meta: "textScore" }, _id: 1 } : undefined
         });
+    }
+
+    updateById(id, fields, options) {
+        // Patch the status flag without replacing the verification subfield.
+        const { status, ...patch } = fields;
+        if (status) patch["status.isActive"] = status.isActive;
+        return super.updateById(id, patch, options);
     }
 
     verify(id, options) {

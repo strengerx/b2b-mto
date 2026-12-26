@@ -1,20 +1,27 @@
-import { it, expect } from 'vitest';
+import { beforeAll, it, expect } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import { useDatabase } from './database.js';
 import Category from '../src/module/categories/categories.model.js';
 import Brand from '../src/module/brands/brands.model.js';
 import app from '../src/app.js';
+import { User } from '../src/module/users/users.model.js';
 import { signAccessToken } from '../src/shared/security/jwt.js';
 import { Product } from '../src/module/products/products.model.js';
 
-useDatabase(Product);
+useDatabase(User, Product);
+beforeAll(async () => {
+    await User.insertMany([
+        { _id: '507f1f77bcf86cd799439011', role: 'ADMIN', name: 'Admin', email: 'actor@example.test', password: 'unused' },
+        { _id: '507f1f77bcf86cd799439012', role: 'CLIENT', name: 'Client', email: 'actor2@example.test', password: 'unused' }
+    ]);
+});
 
 it('validates catalog writes, persists changes, and hides deleted products from public reads', async () => {
     const api = request(app);
     const path = '/api/v1/products';
-    const admin = 'Bearer ' + signAccessToken({ _id: 'admin', role: 'ADMIN' });
-    const client = 'Bearer ' + signAccessToken({ _id: 'client', role: 'CLIENT' });
+    const admin = 'Bearer ' + signAccessToken({ _id: '507f1f77bcf86cd799439011', role: 'ADMIN' });
+    const client = 'Bearer ' + signAccessToken({ _id: '507f1f77bcf86cd799439012', role: 'CLIENT' });
     const category = await Category.create({ name: 'Hardware', slug: 'hardware' });
     const nextCategory = await Category.create({ name: 'Fittings', slug: 'fittings' });
     const brand = await Brand.create({ name: 'Foundry', slug: 'foundry' });

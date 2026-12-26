@@ -1,3 +1,5 @@
+import { listQuery, booleanParam } from "../../shared/services/listQuery.js";
+import { objectId, nonEmpty } from "../../shared/middlewares/validate.js";
 import { z } from "zod";
 import {
     MIN_CATEGORY_NAME_LENGTH,
@@ -5,20 +7,14 @@ import {
 } from "./categories.constants.js";
 
 /* --------------------------------------------------
-   Reusable ObjectId validator
---------------------------------------------------- */
-const objectId = z
-    .string()
-    .regex(/^[a-f\d]{24}$/i, "Invalid ObjectId");
-
-/* --------------------------------------------------
    Base Category Body (Sync validation only)
    Note: Async parent validation happens in service layer
 --------------------------------------------------- */
-const categoryBodyBase = z.object({
+const categoryBodyBase = z.strictObject({
     // 🏷️ Basic Info
     name: z
         .string()
+        .trim()
         .min(
             MIN_CATEGORY_NAME_LENGTH,
             `Name must be at least ${MIN_CATEGORY_NAME_LENGTH} characters`
@@ -26,25 +22,19 @@ const categoryBodyBase = z.object({
         .max(
             MAX_CATEGORY_NAME_LENGTH,
             `Name must not exceed ${MAX_CATEGORY_NAME_LENGTH} characters`
-        )
-        .trim(),
+        ),
 
     slug: z
         .string()
+        .trim()
         .min(2)
         .max(150)
-        .regex(/^[a-z0-9-]+$/, "Slug must be lowercase and hyphenated")
-        .trim(),
+        .regex(/^[a-z0-9-]+$/, "Slug must be lowercase and hyphenated"),
 
     description: z.string().max(1000).trim().optional(),
 
     // 🏷️ Labels
-    labels: z.array(z.string().min(1).max(100).trim()).optional(),
-    level: z.number().optional(),
-    metrics: z.object({
-        productCount: z.number().nullable()
-    }).optional(),
-    ancestors: z.array(objectId.nullable().optional()).optional(),
+    labels: z.array(z.string().trim().min(1).max(100)).optional(),
 
     // 🌳 Tree Structure
     parentId: objectId.nullable().optional(),
@@ -58,21 +48,19 @@ const categoryBodyBase = z.object({
     showInMenu: z.boolean().optional(),
 
     // 🔍 SEO
-    seo: z
-        .object({
+    seo: nonEmpty(z.strictObject({
             title: z.string().max(150).optional(),
             description: z.string().max(300).optional(),
             keywords: z.array(z.string().min(1)).optional()
-        })
-        .optional(),
+        })).optional(),
 
     // ✅ Status
     status: z
-        .object({
-            isActive: z.boolean().optional()
+        .strictObject({
+            isActive: z.boolean()
         })
         .optional()
-}).strict();
+});
 
 /* --------------------------------------------------
    Create Category Schema (for POST /categories)
@@ -89,5 +77,15 @@ export const categorySchema = {
          to support async checks and ancestor rebuilding
 --------------------------------------------------- */
 export const updateCategorySchema = {
-    body: categoryBodyBase.partial()
+    body: nonEmpty(categoryBodyBase.partial())
+};
+export const listCategories = {
+    query: listQuery(["name", "slug", "order", "level", "createdAt", "updatedAt"], {
+        parentId: objectId.optional(),
+        isFeatured: booleanParam.optional(),
+        showInMenu: booleanParam.optional()
+    })
+};
+export const deleteCategory = {
+    query: z.strictObject({ cascade: z.enum(["moveUp", "archive"]).default("moveUp") })
 };

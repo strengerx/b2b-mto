@@ -1,3 +1,4 @@
+import { visibleCategories, activeCatalogRecord } from "../categories/categories.visibility.js";
 import { listProducts } from "./products.schema.js";
 import { BaseService } from "../../shared/services/BaseService.js";
 import { badRequest } from "../../shared/errors/httpErrors.js";
@@ -17,7 +18,7 @@ async function adjustCounts(previous, current, session) {
         if (to) {
             const result = await model.updateOne(
                 {
-                    _id: to, deletedAt: null, "status.isActive": true,
+                    _id: to, ...activeCatalogRecord,
                     $or: [
                         { "metrics.productCount": { $exists: false } },
                         { "metrics.productCount": { $gte: 0, $lt: Number.MAX_SAFE_INTEGER } }
@@ -37,6 +38,16 @@ async function adjustCounts(previous, current, session) {
 }
 
 class ProductService extends BaseService {
+    async visibilityFilter(session) {
+        const categories = await visibleCategories(session);
+        const brands = await Brand.distinct("_id", activeCatalogRecord).session(session);
+        return {
+            isActive: true,
+            categoryId: { $in: categories.ids },
+            brandId: { $in: [null, ...brands] }
+        };
+    }
+
     domainFilters({ categoryId, brandId, fulfillment }) {
         const filters = {};
         if (categoryId) filters.categoryId = categoryId;

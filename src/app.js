@@ -1,3 +1,4 @@
+import { validate } from "./shared/middlewares/validate.js";
 import { success } from "./shared/responses/apiResponse.js";
 import express from "express";
 import { TRUST_PROXY_HOPS } from "./config/env.js";
@@ -24,19 +25,19 @@ app.use(express.json({ limit: "15kb" }));
 app.use(cookieParser());
 app.use(requestLogger);
 
-app.get("/", (req, res) => {
+app.get("/", validate(), (req, res) => {
     return success(res, null, "It's working 😎");
 });
 
 // CSRF token endpoint - will set CSRF cookie
-app.get('/api/v1/csrf-token', issueCsrfToken);
+app.get('/api/v1/csrf-token', validate(), issueCsrfToken);
 
 // Mount Swagger UI
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 app.use("/api/v1", apiRoutes);
 
-app.get("/protected", authenticate, (req, res) => {
+app.get("/protected", authenticate, validate(), (req, res) => {
     return success(res, { user: req.user }, "Protected route accessed");
 });
 

@@ -11,7 +11,7 @@ const router = Router();
 
 router
     .post("/login", createRateLimiter(RATE_LIMITS.LOGIN), validate(loginSchema), authController.login)
-    .post("/refresh", csrfProtection, createRateLimiter(RATE_LIMITS.REFRESH), authController.refresh)
-    .post("/logout", csrfProtection, authController.logout);
+    .post("/refresh", csrfProtection, validate(), createRateLimiter(RATE_LIMITS.REFRESH), authController.refresh)
+    .post("/logout", csrfProtection, validate(), authController.logout);
 
 export default { basePath: "/auth", routes: router };

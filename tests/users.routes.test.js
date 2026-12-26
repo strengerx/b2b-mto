@@ -22,10 +22,14 @@ import users from '../src/module/users/users.routes.js';
 import { userService } from '../src/module/users/users.service.js';
 import { USER_FIELDS } from '../src/module/users/users.constants.js';
 import errorHandler from '../src/shared/errors/errorHandler.js';
+vi.mock('../src/module/auth/auth.service.js', () => ({
+    findEligibleAccount: async ({ _id }) => ({ role: _id === '507f1f77bcf86cd799439011' ? 'ADMIN' : 'CLIENT' })
+}));
+
 import { signAccessToken } from '../src/shared/security/jwt.js';
 
-const adminAuthorization = 'Bearer ' + signAccessToken({ _id: 'admin-001', role: 'ADMIN' });
-const clientAuthorization = 'Bearer ' + signAccessToken({ _id: 'client-001', role: 'CLIENT' });
+const adminAuthorization = 'Bearer ' + signAccessToken({ _id: '507f1f77bcf86cd799439011', role: 'ADMIN' });
+const clientAuthorization = 'Bearer ' + signAccessToken({ _id: '507f1f77bcf86cd799439012', role: 'CLIENT' });
 const app = express();
 app.use(express.json());
 app.use(users.basePath, users.routes);
@@ -74,7 +78,7 @@ describe('Users Routes', () => {
                 .set('Authorization', adminAuthorization)
                 .expect(200);
 
-            expect(userService.findAll).toHaveBeenCalledWith({ page: '2', limit: '5' }, USER_FIELDS.public, { includeDeleted: undefined });
+            expect(userService.findAll).toHaveBeenCalledWith({ page: 2, limit: 5, includeDeleted: false }, USER_FIELDS.public, { includeDeleted: undefined });
         });
 
         it('should support search query', async () => {
@@ -88,10 +92,10 @@ describe('Users Routes', () => {
                 .set('Authorization', adminAuthorization)
                 .expect(200);
 
-            expect(userService.findAll).toHaveBeenCalledWith({ search: 'john' }, USER_FIELDS.public, { includeDeleted: undefined });
+            expect(userService.findAll).toHaveBeenCalledWith({ search: 'john', page: 1, limit: 20, includeDeleted: false }, USER_FIELDS.public, { includeDeleted: undefined });
         });
 
-        it('should work for both admin and client users', async () => {
+        it('should deny the account directory to clients', async () => {
             userService.findAll.mockResolvedValue({
                 data: [],
                 meta: { total: 0, page: 1, limit: 10, pages: 0 }
@@ -101,9 +105,9 @@ describe('Users Routes', () => {
             await request(app)
                 .get('/users')
                 .set('Authorization', clientAuthorization)
-                .expect(200);
+                .expect(403);
 
-            expect(userService.findAll).toHaveBeenCalled();
+            expect(userService.findAll).not.toHaveBeenCalled();
         });
     });
 
@@ -254,7 +258,7 @@ describe('Users Routes', () => {
 
         it('should return current user profile', async () => {
             const mockUser = {
-                _id: 'admin-001',
+                _id: '507f1f77bcf86cd799439011',
                 name: 'Admin User',
                 email: 'admin@example.com',
                 role: 'ADMIN',
@@ -273,7 +277,7 @@ describe('Users Routes', () => {
                 .expect(200);
 
             expect(response.body.status).toBe('success');
-            expect(userService.findById).toHaveBeenCalledWith('admin-001');
+            expect(userService.findById).toHaveBeenCalledWith('507f1f77bcf86cd799439011');
         });
 
         it('should return 404 for non-existent user', async () => {
@@ -289,7 +293,7 @@ describe('Users Routes', () => {
 
         it('should work for different user roles', async () => {
             const mockClientUser = {
-                _id: 'client-001',
+                _id: '507f1f77bcf86cd799439012',
                 name: 'Client User',
                 email: 'client@example.com',
                 role: 'CLIENT',
@@ -328,7 +332,7 @@ describe('Users Routes', () => {
             const updateData = { name: 'Updated Name' };
 
             const mockUser = {
-                _id: 'client-001',
+                _id: '507f1f77bcf86cd799439012',
                 name: 'Updated Name',
                 email: 'client@example.com',
                 role: 'CLIENT',
@@ -348,7 +352,7 @@ describe('Users Routes', () => {
                 .expect(200);
 
             expect(response.body.status).toBe('success');
-            expect(userService.updateById).toHaveBeenCalledWith('client-001', updateData);
+            expect(userService.updateById).toHaveBeenCalledWith('507f1f77bcf86cd799439012', updateData);
         });
 
         it('should return 404 when user not found', async () => {
@@ -387,7 +391,7 @@ describe('Users Routes', () => {
 
         it('should return user for admin', async () => {
             const mockUser = {
-                _id: 'user-456',
+                _id: '507f1f77bcf86cd799439013',
                 name: 'Some User',
                 email: 'user@example.com',
                 role: 'CLIENT',
@@ -401,19 +405,19 @@ describe('Users Routes', () => {
             userService.findById.mockResolvedValue({ data: mockUser });
 
             const response = await request(app)
-                .get('/users/user-456')
+                .get('/users/507f1f77bcf86cd799439013')
                 .set('Authorization', adminAuthorization)
                 .expect(200);
 
             expect(response.body.status).toBe('success');
-            expect(userService.findById).toHaveBeenCalledWith('user-456');
+            expect(userService.findById).toHaveBeenCalledWith('507f1f77bcf86cd799439013', { includeDeleted: undefined });
         });
 
         it('should return 404 for non-existent user', async () => {
             userService.findById.mockResolvedValue({ data: null });
 
             const response = await request(app)
-                .get('/users/nonexistent')
+                .get('/users/507f1f77bcf86cd799439014')
                 .set('Authorization', adminAuthorization)
                 .expect(404);
 
@@ -439,7 +443,7 @@ describe('Users Routes', () => {
             const updateData = { role: 'MANAGER', name: 'Updated' };
 
             const mockUser = {
-                _id: 'user-456',
+                _id: '507f1f77bcf86cd799439013',
                 name: 'Updated',
                 email: 'user@example.com',
                 role: 'MANAGER',
@@ -453,20 +457,20 @@ describe('Users Routes', () => {
             userService.updateById.mockResolvedValue({ data: mockUser });
 
             const response = await request(app)
-                .patch('/users/user-456')
+                .patch('/users/507f1f77bcf86cd799439013')
                 .set('Authorization', adminAuthorization)
                 .send(updateData)
                 .expect(200);
 
             expect(response.body.status).toBe('success');
-            expect(userService.updateById).toHaveBeenCalledWith('user-456', updateData);
+            expect(userService.updateById).toHaveBeenCalledWith('507f1f77bcf86cd799439013', updateData);
         });
 
         it('should return 404 for non-existent user', async () => {
             userService.updateById.mockResolvedValue({ data: null });
 
             const response = await request(app)
-                .patch('/users/nonexistent')
+                .patch('/users/507f1f77bcf86cd799439014')
                 .set('Authorization', adminAuthorization)
                 .send({ name: 'Name' })
                 .expect(404);
@@ -489,31 +493,31 @@ describe('Users Routes', () => {
         });
 
         it('should delete user for admin', async () => {
-            userService.deleteById.mockResolvedValue({ data: { _id: 'user-456', deletedAt: new Date() } });
+            userService.deleteById.mockResolvedValue({ data: { _id: '507f1f77bcf86cd799439013', deletedAt: new Date() } });
 
             const response = await request(app)
-                .delete('/users/user-456')
+                .delete('/users/507f1f77bcf86cd799439013')
                 .set('Authorization', adminAuthorization)
                 .expect(200);
 
             expect(response.body.status).toBe('success');
-            expect(userService.deleteById).toHaveBeenCalledWith('user-456');
+            expect(userService.deleteById).toHaveBeenCalledWith('507f1f77bcf86cd799439013');
         });
 
         it('should handle soft delete timestamp', async () => {
             const deletedUser = {
-                _id: 'user-456',
+                _id: '507f1f77bcf86cd799439013',
                 deletedAt: new Date('2024-01-15T10:00:00Z')
             };
 
             userService.deleteById.mockResolvedValue({ data: { data: deletedUser } });
 
             await request(app)
-                .delete('/users/user-456')
+                .delete('/users/507f1f77bcf86cd799439013')
                 .set('Authorization', adminAuthorization)
                 .expect(200);
 
-            expect(userService.deleteById).toHaveBeenCalledWith('user-456');
+            expect(userService.deleteById).toHaveBeenCalledWith('507f1f77bcf86cd799439013');
         });
     });
 
@@ -532,7 +536,7 @@ describe('Users Routes', () => {
 
         it('should restore deleted user for admin', async () => {
             const mockRestoredUser = {
-                _id: 'user-456',
+                _id: '507f1f77bcf86cd799439013',
                 name: 'User',
                 email: 'user@example.com',
                 deletedAt: null,
@@ -546,19 +550,19 @@ describe('Users Routes', () => {
             userService.restoreById.mockResolvedValue({ data: mockRestoredUser });
 
             const response = await request(app)
-                .post('/users/user-456/restore')
+                .post('/users/507f1f77bcf86cd799439013/restore')
                 .set('Authorization', adminAuthorization)
                 .expect(200);
 
             expect(response.body.status).toBe('success');
-            expect(userService.restoreById).toHaveBeenCalledWith('user-456');
+            expect(userService.restoreById).toHaveBeenCalledWith('507f1f77bcf86cd799439013');
         });
 
         it('should return 404 if user not found or already active', async () => {
             userService.restoreById.mockResolvedValue({ data: null });
 
             const response = await request(app)
-                .post('/users/nonexistent/restore')
+                .post('/users/507f1f77bcf86cd799439014/restore')
                 .set('Authorization', adminAuthorization)
                 .expect(404);
 
@@ -619,7 +623,7 @@ describe('Users Routes', () => {
             userService.findById.mockResolvedValue({ data: { _id: 'user-1', name: 'User', email: 'user@example.com', role: 'CLIENT' } });
 
             const response = await request(app)
-                .get('/users/user-1')
+                .get('/users/507f1f77bcf86cd799439015')
                 .set('Authorization', adminAuthorization)
                 .expect(200);
 
@@ -628,7 +632,7 @@ describe('Users Routes', () => {
 
         it('should deny client access to admin endpoints', async () => {
             const response = await request(app)
-                .get('/users/user-1')
+                .get('/users/507f1f77bcf86cd799439015')
                 .set('Authorization', clientAuthorization)
                 .expect(403);
 
@@ -636,7 +640,7 @@ describe('Users Routes', () => {
         });
 
         it('should allow client to access their own profile', async () => {
-            userService.findById.mockResolvedValue({ data: { _id: 'client-001', name: 'Client', email: 'client@example.com', role: 'CLIENT' } });
+            userService.findById.mockResolvedValue({ data: { _id: '507f1f77bcf86cd799439012', name: 'Client', email: 'client@example.com', role: 'CLIENT' } });
 
             const response = await request(app)
                 .get('/users/me')

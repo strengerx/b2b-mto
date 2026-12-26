@@ -6,7 +6,9 @@ import { categoryService } from '../src/module/categories/categories.service.js'
 import { brandsService } from '../src/module/brands/brands.service.js';
 import Brand from '../src/module/brands/brands.model.js';
 
-useDatabase(Brand);
+import Category from '../src/module/categories/categories.model.js';
+
+useDatabase(Brand, Category);
 const api = request(app);
 beforeAll(async () => {
     await Brand.create([
@@ -47,4 +49,6 @@ it('CAT-003 refreshes child breadcrumbs on parent rename', async () => {
     expect(updated.data.name).toBe('Renamed');
     const { body } = await api.get('/api/v1/categories/' + child.id + '/breadcrumb').expect(200);
     expect(body.data[0].name).toBe('Renamed');
+    // The public path is now live, but stored ancestry must also be repaired.
+    expect((await Category.findById(child.id)).ancestors[0].name).toBe('Renamed');
 });

@@ -34,7 +34,9 @@ describe('Users Module - Integration Tests', () => {
             const clientAuth = await login(email);
             const adminAuth = await login(admin.email);
             await api.patch(users + '/me').set('Authorization', clientAuth)
-                .send({ name: 'Updated', role: 'MANAGER' }).expect(200);
+                .send({ name: 'Updated', role: 'MANAGER' }).expect(422);
+            await api.patch(users + '/me').set('Authorization', clientAuth)
+                .send({ name: 'Updated' }).expect(200);
             const profile = await api.get(users + '/me').set('Authorization', clientAuth).expect(200);
             expect(profile.body.data).toMatchObject({ name: 'Updated', role: 'CLIENT' });
 

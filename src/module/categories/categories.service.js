@@ -1,18 +1,14 @@
-import { z } from "zod";
-import { listQuery, booleanParam } from "../../shared/services/listQuery.js";
+import { activeCatalogRecord, visibleCategories } from "./categories.visibility.js";
+import { CATEGORY_FIELDS, MAX_CATEGORY_DEPTH } from "./categories.constants.js";
+import { listCategories } from "./categories.schema.js";
 import { BaseService } from "../../shared/services/BaseService.js";
 import Category from "./categories.model.js";
 import { AppError } from "../../shared/errors/AppError.js";
-import { MAX_CATEGORY_DEPTH } from "./categories.constants.js";
 
 export default class CategoryService extends BaseService {
     constructor() {
         super(Category, {
-            querySchema: listQuery(["name", "slug", "order", "level", "createdAt", "updatedAt"], {
-                parentId: z.string().regex(/^[a-f0-9]{24}$/i).optional(),
-                isFeatured: booleanParam.optional(),
-                showInMenu: booleanParam.optional()
-            }),
+            querySchema: listCategories.query,
             searchFields: ["name", "description"],
             defaultSort: "order",
             softDelete: true
@@ -22,6 +18,11 @@ export default class CategoryService extends BaseService {
     /* ============================================================
         ANCESTOR BUILDING
     ============================================================ */
+
+    async visibilityFilter(session) {
+        const { ids } = await visibleCategories(session);
+        return { ...activeCatalogRecord, _id: { $in: ids } };
+    }
 
     domainFilters({ parentId, isFeatured, showInMenu }) {
         const filters = {};
@@ -40,6 +41,9 @@ export default class CategoryService extends BaseService {
         }).select("_id slug name ancestors level").session(session);
 
         if (!parent) throw new AppError("Parent category does not exist", 400);
+
+        if (parent.level >= MAX_CATEGORY_DEPTH || parent.ancestors.length >= MAX_CATEGORY_DEPTH)
+            throw new AppError(`Max depth ${MAX_CATEGORY_DEPTH} exceeded`, 400);
 
         return [...parent.ancestors,
         {
@@ -60,11 +64,6 @@ export default class CategoryService extends BaseService {
             throw new AppError("Circular reference detected", 400);
         }
 
-        const parent = await this.model.findById(newParentId).session(session);
-
-        if (parent && parent.level >= MAX_CATEGORY_DEPTH) {
-            throw new AppError(`Max depth ${MAX_CATEGORY_DEPTH} exceeded`, 400);
-        }
     }
 
 
@@ -97,67 +96,32 @@ export default class CategoryService extends BaseService {
     ============================================================ */
 
     async getFullTree() {
-
-        const roots = await this.model.find({
-            parentId: null,
-            deletedAt: null,
-            "status.isActive": true
-        }).sort({ order: 1 });
-
-        const tree = await Promise.all(
-            roots.map(r => this.buildCategoryTree(r._id))
-        );
-
-        return this.success(tree);
+        const { roots } = await visibleCategories(null, "name slug icon order");
+        return this.success(roots);
     }
 
     async buildCategoryTree(id) {
-
-        const category = await this.model.findOne({ _id: id, deletedAt: null })
-            .select("_id name slug icon order");
-
-        if (!category) return null;
-
-        const children = await this.model.find({
-            parentId: id,
-            deletedAt: null,
-            "status.isActive": true
-        }).sort({ order: 1 });
-
-        return {
-            ...category.toObject(),
-            children: await Promise.all(children.map(c => this.buildCategoryTree(c._id)))
-        };
+        const { get } = await visibleCategories(null, "name slug icon order");
+        return get(id);
     }
-
-    /* ============================================================
-        BREADCRUMB
-    ============================================================ */
 
     async getBreadcrumb(id) {
-        const category = await this.model.findOne({ _id: id, deletedAt: null }).select("_id name slug ancestors");
-        if (!category) throw new AppError("Category not found", 404);
-
-        const breadcrumb = [
-            ...category.ancestors,
-            { _id: category._id, name: category.name, slug: category.slug }
-        ];
-
-        return this.success(breadcrumb);
+        const { get } = await visibleCategories(null, "name slug");
+        const path = [];
+        let current = get(id);
+        while (current) {
+            const { _id, name, slug, parentId } = current;
+            path.unshift({ _id, name, slug });
+            current = parentId ? get(parentId) : null;
+        }
+        return this.success(path);
     }
-
-    /* ============================================================
-        DESCENDANTS
-    ============================================================ */
 
     async getAllDescendants(id) {
-        const data = await this.model.find({ "ancestors._id": id, deletedAt: null });
-        return this.success(data);
+        const { get } = await visibleCategories(null, CATEGORY_FIELDS.public.join(" "));
+        const collect = node => node.children.flatMap(child => [child, ...collect(child)]);
+        return this.success(collect(get(id)));
     }
-
-    /* ============================================================
-        PRODUCT COUNT
-    ============================================================ */
 
     async syncProductCount(id, count, options) {
         return this.success(await this.updateAtomic(id, { "metrics.productCount": count }, options));
@@ -220,16 +184,13 @@ export default class CategoryService extends BaseService {
     ============================================================ */
 
     async getRootCategories() {
-        const data = await this.model.find({ parentId: null, deletedAt: null })
-            .sort({ order: 1 });
-
-        return this.success(data);
+        const { roots } = await visibleCategories(null, CATEGORY_FIELDS.public.join(" "));
+        return this.success(roots);
     }
 
     async getChildren(parentId) {
-        const data = await this.model.find({ parentId, deletedAt: null })
-            .sort({ order: 1 });
-        return this.success(data);
+        const { get } = await visibleCategories(null, CATEGORY_FIELDS.public.join(" "));
+        return this.success(get(parentId).children);
     }
 }
 

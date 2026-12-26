@@ -1,7 +1,10 @@
+import { ROLES } from "./users.constants.js";
+import { listQuery } from "../../shared/services/listQuery.js";
+import { nonEmpty } from "../../shared/middlewares/validate.js";
 import { z } from "zod"
 
 export const userSchema = {
-    body: z.object({
+    body: z.strictObject({
         name: z
             .string()
             .trim()
@@ -23,3 +26,11 @@ export const userSchema = {
             .regex(/[0-9]/, "Password must contain at least one number")
     })
 }
+
+const role = z.enum(Object.values(ROLES));
+const profile = userSchema.body.pick({ name: true, email: true }).partial();
+export const profileUpdate = { body: nonEmpty(profile) };
+export const adminUpdate = { body: nonEmpty(profile.extend({ role: role.optional() })) };
+export const listUsers = {
+    query: listQuery(["name", "email", "role", "createdAt", "updatedAt"], { role: role.optional() })
+};

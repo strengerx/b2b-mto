@@ -28,6 +28,8 @@ describe('Cookie sessions', () => {
             expect(missing.body).toMatchObject({ status: 'fail', code: 'EBADCSRFTOKEN' });
             const invalid = await agent.post(auth + path).set('X-CSRF-Token', 'invalid').expect(403);
             expect(invalid.body.code).toBe('EBADCSRFTOKEN');
+            await agent.post(auth + path).set('X-CSRF-Token', token).send({ role: 'ADMIN' }).expect(422);
+            await agent.post(auth + path + '?unknown=true').set('X-CSRF-Token', token).expect(422);
         }
         await agent.post(auth + '/refresh').set('X-CSRF-Token', token).expect(200);
         await agent.post(auth + '/logout').set('X-CSRF-Token', token).expect(200);

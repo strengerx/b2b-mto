@@ -1,11 +1,11 @@
 import { deletedAccess } from "../../shared/middlewares/deletedAccess.js";
 import { Router } from "express";
 import * as brandsController from "./brands.controller.js";
-import { validate } from "../../shared/middlewares/validate.js";
+import { validate, resource, preview } from "../../shared/middlewares/validate.js";
 import {
     createBrandSchema,
     updateBrandSchema,
-    brandFilterSchema,
+    brandFilterSchema, brandSearch, brandCountry, brandPopularity,
 } from "./brands.schema.js";
 import { authenticate } from "../../shared/middlewares/authenticate.js";
 import authorize from "../../shared/middlewares/authorize.js";
@@ -32,25 +32,25 @@ const router = Router();
  */
 
 // List all brands with filtering
-router.get("/", deletedAccess, validate(brandFilterSchema), brandsController.index);
+router.get("/", validate(brandFilterSchema), deletedAccess, brandsController.index);
 
 // Search brands
-router.get("/search", brandsController.search);
+router.get("/search", validate(brandSearch), brandsController.search);
 
 // Get featured brands
-router.get("/featured", brandsController.getFeatured);
+router.get("/featured", validate(brandFilterSchema), brandsController.getFeatured);
 
 // Get verified brands
-router.get("/verified", brandsController.getVerified);
+router.get("/verified", validate(brandFilterSchema), brandsController.getVerified);
 
 // Get trending brands
-router.get("/trending", brandsController.getTrending);
+router.get("/trending", validate(brandFilterSchema), brandsController.getTrending);
 
 // Get top brands by product count
-router.get("/top", brandsController.getTop);
+router.get("/top", validate(brandFilterSchema), brandsController.getTop);
 
 // Get brands by country
-router.get("/country/:country", brandsController.getByCountry);
+router.get("/country/:country", validate(brandCountry), brandsController.getByCountry);
 
 /**
  * ============================================================================
@@ -59,7 +59,7 @@ router.get("/country/:country", brandsController.getByCountry);
  */
 
 // Get brand details
-router.get("/:id", brandsController.show);
+router.get("/:id", validate(preview), deletedAccess, brandsController.show);
 
 /**
  * ============================================================================
@@ -83,7 +83,7 @@ router.patch(
     authenticate,
     authorize([ROLES.ADMIN]),
     brandUpdateLimiter,
-    validate(updateBrandSchema),
+    validate({ ...resource, ...updateBrandSchema }),
     brandsController.update,
 );
 
@@ -93,6 +93,7 @@ router.delete(
     authenticate,
     authorize([ROLES.ADMIN]),
     brandUpdateLimiter,
+    validate(resource),
     brandsController.destroy,
 );
 
@@ -101,6 +102,7 @@ router.post(
     "/:id/restore",
     authenticate,
     authorize([ROLES.ADMIN]),
+    validate(resource),
     brandsController.restore,
 );
 
@@ -115,6 +117,7 @@ router.post(
     "/:id/verify",
     authenticate,
     authorize([ROLES.ADMIN]),
+    validate(resource),
     brandsController.verifyBrand,
 );
 
@@ -123,6 +126,7 @@ router.post(
     "/:id/unverify",
     authenticate,
     authorize([ROLES.ADMIN]),
+    validate(resource),
     brandsController.unverifyBrand,
 );
 
@@ -131,6 +135,7 @@ router.patch(
     "/:id/popularity",
     authenticate,
     authorize([ROLES.ADMIN]),
+    validate({ ...resource, ...brandPopularity }),
     brandsController.updatePopularity,
 );
 

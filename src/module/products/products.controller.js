@@ -14,25 +14,25 @@ export const store = catchAsync(async (req, res) => {
 });
 
 export const show = catchAsync(async (req, res) => {
-    const { data } = await productsService.findById(req.params.id);
+    const { data } = await productsService.findById(req.validated.params.id, { includeDeleted: res.locals?.includeDeleted });
     if (!data) throw notFound("Product not found");
     return success(res, data, "Product retrieved");
 });
 
 export const update = catchAsync(async (req, res) => {
-    const { data } = await productsService.updateById(req.params.id, req.validated.body);
+    const { data } = await productsService.updateById(req.validated.params.id, req.validated.body);
     if (!data) throw notFound("Product not found");
     return success(res, data, "Product updated");
 });
 
 export const destroy = catchAsync(async (req, res) => {
-    const { data } = await productsService.deleteById(req.params.id);
+    const { data } = await productsService.deleteById(req.validated.params.id);
     if (!data) throw notFound("Product not found");
     return success(res, null, "Product deleted");
 });
 
 export const restore = catchAsync(async (req, res) => {
-    const { data } = await productsService.restoreById(req.params.id);
+    const { data } = await productsService.restoreById(req.validated.params.id);
     if (!data) throw notFound("Deleted product not found");
     return success(res, data, "Product restored");
 });

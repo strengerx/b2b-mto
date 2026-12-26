@@ -1,43 +1,42 @@
+import { nonEmpty } from "../../shared/middlewares/validate.js";
 import { listQuery, booleanParam } from "../../shared/services/listQuery.js";
 import { z } from "zod";
 import {
     BRAND_CONSTRAINTS,
 } from "./brands.constants.js";
 
-// Reusable URL validator (flexible)
-const urlValidator = z.string().url().or(z.string().max(255)).optional();
+// Reusable HTTP(S) URL validator
+const urlValidator = z.url({ protocol: /^https?$/ }).max(255).optional();
 
 // Social links schema
-const socialLinksSchema = z.object({
-    facebook: z.string().url().optional(),
-    instagram: z.string().url().optional(),
-    twitter: z.string().url().optional(),
-    linkedin: z.string().url().optional(),
-    youtube: z.string().url().optional()
-}).optional();
+const socialLinksSchema = nonEmpty(z.strictObject({
+    facebook: urlValidator,
+    instagram: urlValidator,
+    twitter: urlValidator,
+    linkedin: urlValidator,
+    youtube: urlValidator
+})).optional();
 
 // SEO schema
-const seoSchema = z.object({
+const seoSchema = nonEmpty(z.strictObject({
     title: z.string().max(150).optional(),
     description: z.string().max(300).optional(),
     keywords: z.array(z.string().min(1)).max(10).optional()
-}).optional();
+})).optional();
 
 // Status schema  
-const statusSchema = z.object({
-    isActive: z.boolean().default(true),
-    isVerified: z.boolean().default(false)
-}).optional();
+const statusSchema = z.strictObject({ isActive: z.boolean() }).optional();
 
 /**
  * Create Brand Schema
  * Validation for POST /brands endpoint
  */
 export const createBrandSchema = {
-    body: z.object({
+    body: z.strictObject({
         // Required fields
         name: z
             .string()
+            .trim()
             .min(
                 BRAND_CONSTRAINTS.MIN_NAME_LENGTH,
                 `Name must be at least ${BRAND_CONSTRAINTS.MIN_NAME_LENGTH} characters`
@@ -45,19 +44,19 @@ export const createBrandSchema = {
             .max(
                 BRAND_CONSTRAINTS.MAX_NAME_LENGTH,
                 `Name must not exceed ${BRAND_CONSTRAINTS.MAX_NAME_LENGTH} characters`
-            )
-            .trim(),
+            ),
 
         slug: z
             .string()
+            .trim()
             .min(2)
             .max(150)
-            .regex(/^[a-z0-9-]+$/, "Slug must be lowercase with hyphens and numbers")
-            .trim(),
+            .regex(/^[a-z0-9-]+$/, "Slug must be lowercase with hyphens and numbers"),
 
         // Optional fields
         description: z
             .string()
+            .trim()
             .min(
                 BRAND_CONSTRAINTS.MIN_DESCRIPTION_LENGTH,
                 `Description must be at least ${BRAND_CONSTRAINTS.MIN_DESCRIPTION_LENGTH} characters`
@@ -66,13 +65,13 @@ export const createBrandSchema = {
                 BRAND_CONSTRAINTS.MAX_DESCRIPTION_LENGTH,
                 `Description must not exceed ${BRAND_CONSTRAINTS.MAX_DESCRIPTION_LENGTH} characters`
             )
-            .trim()
             .optional(),
 
         website: urlValidator,
 
         country: z
             .string()
+            .trim()
             .min(2)
             .max(3)
             .optional(),
@@ -85,13 +84,13 @@ export const createBrandSchema = {
             .optional(),
 
         // Branding Assets
-        logo: z.string().url().or(z.string().max(500)).optional(),
-        banner: z.string().url().or(z.string().max(500)).optional(),
-        icon: z.string().url().or(z.string().max(500)).optional(),
+        logo: z.string().trim().min(1).max(500).optional(),
+        banner: z.string().trim().min(1).max(500).optional(),
+        icon: z.string().trim().min(1).max(500).optional(),
 
         // Labels/Tags
         labels: z
-            .array(z.string().min(1).max(50).trim())
+            .array(z.string().trim().min(1).max(50))
             .max(BRAND_CONSTRAINTS.MAX_LABELS, `Maximum ${BRAND_CONSTRAINTS.MAX_LABELS} labels allowed`)
             .optional(),
 
@@ -108,7 +107,7 @@ export const createBrandSchema = {
 
         // Status (admin only in create)
         status: statusSchema
-    }).strict()
+    })
 };
 
 /**
@@ -116,57 +115,7 @@ export const createBrandSchema = {
  * Validation for PATCH /brands/:id endpoint
  */
 export const updateBrandSchema = {
-    body: z.object({
-        name: z
-            .string()
-            .min(BRAND_CONSTRAINTS.MIN_NAME_LENGTH)
-            .max(BRAND_CONSTRAINTS.MAX_NAME_LENGTH)
-            .trim()
-            .optional(),
-
-        slug: z
-            .string()
-            .min(2)
-            .max(150)
-            .regex(/^[a-z0-9-]+$/)
-            .trim()
-            .optional(),
-
-        description: z
-            .string()
-            .min(BRAND_CONSTRAINTS.MIN_DESCRIPTION_LENGTH)
-            .max(BRAND_CONSTRAINTS.MAX_DESCRIPTION_LENGTH)
-            .trim()
-            .optional(),
-
-        website: urlValidator,
-        country: z.string().min(2).max(3).optional(),
-
-        foundedYear: z
-            .number()
-            .int()
-            .min(BRAND_CONSTRAINTS.MIN_FOUNDED_YEAR)
-            .max(BRAND_CONSTRAINTS.MAX_FOUNDED_YEAR)
-            .optional(),
-
-        logo: z.string().url().or(z.string().max(500)).optional(),
-        banner: z.string().url().or(z.string().max(500)).optional(),
-        icon: z.string().url().or(z.string().max(500)).optional(),
-
-        labels: z
-            .array(z.string().min(1).max(50).trim())
-            .max(BRAND_CONSTRAINTS.MAX_LABELS)
-            .optional(),
-
-        socialLinks: socialLinksSchema,
-
-        order: z.number().int().min(0).optional(),
-        isFeatured: z.boolean().optional(),
-        showInHomepage: z.boolean().optional(),
-
-        seo: seoSchema,
-        status: statusSchema
-    }).partial().strict()
+    body: nonEmpty(createBrandSchema.body.partial())
 };
 
 /**
@@ -181,3 +130,11 @@ export const brandFilterSchema = {
         showInHomepage: booleanParam.optional()
     })
 };
+
+export const brandSearch = {
+    query: listQuery(["name"], { q: z.string().trim().max(150).optional() })
+};
+export const brandCountry = {
+    ...brandFilterSchema, params: z.strictObject({ country: z.string().trim().min(1).max(80) })
+};
+export const brandPopularity = { body: z.strictObject({ score: z.number().nonnegative() }) };

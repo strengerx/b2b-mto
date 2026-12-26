@@ -18,8 +18,7 @@ export const USER_FIELDS = Object.freeze({
     create: [
         "name",
         "email",
-        "password",
-        "role"
+        "password"
     ],
 
     update: [

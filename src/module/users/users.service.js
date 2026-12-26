@@ -1,17 +1,12 @@
-import { z } from "zod";
-import { listQuery } from "../../shared/services/listQuery.js";
-import { ROLES } from "./users.constants.js";
+import { listUsers } from "./users.schema.js";
 import { BaseService } from "../../shared/services/BaseService.js";
 import { User } from "./users.model.js";
-import { AppError } from "../../shared/errors/AppError.js";
 
 export default class UserService extends BaseService {
 
     constructor() {
         super(User, {
-            querySchema: listQuery(["name", "email", "role", "createdAt", "updatedAt"], {
-                role: z.enum(Object.values(ROLES)).optional()
-            }),
+            querySchema: listUsers.query,
             searchFields: ["name", "email"],
             softDelete: true,
             defaultSort: "-createdAt"
@@ -87,28 +82,6 @@ export default class UserService extends BaseService {
         return this.findAll({ ...query, role }, [], options);
     }
 
-    /* ============================================================
-        SAFE DELETE OVERRIDE
-    ============================================================ */
-
-    async deleteById(userId, options = {}) {
-
-        const user =
-            await this.model.findById(userId).session(options.session ?? null);
-
-        if (!user)
-            return this.success(null);
-
-        // Example protection
-        if (user.role === "super_admin") {
-            throw new AppError(
-                "Super admin cannot be deleted",
-                403
-            );
-        }
-
-        return super.deleteById(userId, options);
-    }
 }
 
 export const userService = new UserService();
