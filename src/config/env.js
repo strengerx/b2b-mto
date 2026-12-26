@@ -37,6 +37,8 @@ const schema = z.object({
     TRUST_PROXY_HOPS: integer(0, 255).default(0)
 });
 
+export const environmentKeys = Object.freeze(Object.keys(schema.shape));
+
 export function parseEnv(input) {
     const result = schema.safeParse(input);
     if (!result.success) {

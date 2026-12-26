@@ -8,7 +8,9 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { issueCsrfToken } from "./shared/middlewares/csrfProtection.js";
 import requestLogger from "./shared/middlewares/requestLogger.js";
-import swaggerUi from "swagger-ui-express";
+import mongoose from "mongoose";
+import { assertTransactionSupport } from "./config/mongoose.js";
+import { sendResponse } from "./shared/utils/response.js";
 import swaggerSpec from "./config/swagger.js";
 
 import { corsOptions } from "./config/cors.config.js";
@@ -26,7 +28,30 @@ app.use("/account", express.static(fileURLToPath(new URL("./account/", import.me
     setHeaders: res => res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" })
 }));
 
-app.use(cors(corsOptions));
+// Same-origin documentation and orchestration probes do not require an Origin.
+app.use('/api-docs', express.static(fileURLToPath(new URL('./docs/', import.meta.url))));
+for (const asset of ['swagger-ui.css', 'swagger-ui-bundle.js']) {
+    const path = fileURLToPath(import.meta.resolve('swagger-ui-dist/' + asset));
+    app.get('/api-docs/' + asset, (req, res) => res.sendFile(path));
+}
+app.get('/api-docs/openapi.json', (req, res) => res.json(swaggerSpec));
+app.get('/health/live', validate(), (req, res) => success(res, { status: 'ok' }));
+app.get('/health/ready', validate(), async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+        if (mongoose.connection.readyState !== 1) throw new Error('Disconnected');
+        const hello = await mongoose.connection.db.admin().command({ hello: 1 }, { timeoutMS: 2000 });
+        assertTransactionSupport(hello);
+        return success(res, { status: 'ready' });
+    } catch {
+        return sendResponse({ res, statusCode: 503, status: 'error', message: 'Not ready' });
+    }
+});
+
+// Same-origin browser reads (including Swagger Try it out) omit Origin.
+app.use(cors((req, done) => done(null,
+    req.method === 'GET' && !req.headers.origin && req.headers['sec-fetch-site'] === 'same-origin'
+        ? { origin: false } : corsOptions)));
 app.use(express.json({ limit: "15kb" }));
 app.use(cookieParser());
 app.use(requestLogger);
@@ -37,9 +62,6 @@ app.get("/", validate(), (req, res) => {
 
 // CSRF token endpoint - will set CSRF cookie
 app.get('/api/v1/csrf-token', validate(), issueCsrfToken);
-
-// Mount Swagger UI
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 app.use("/api/v1", apiRoutes);
 

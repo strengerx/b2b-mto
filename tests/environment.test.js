@@ -1,5 +1,9 @@
-import { expect, it } from 'vitest';
-import { parseEnv } from '../src/config/env.js';
+import { readFileSync } from 'node:fs';
+import { parse } from 'dotenv';
+import request from 'supertest';
+import app from '../src/app.js';
+import { expect, it, vi } from 'vitest';
+import { environmentKeys, parseEnv } from '../src/config/env.js';
 import mongoose from 'mongoose';
 import { useDatabase } from './database.js';
 import { assertTransactionSupport } from '../src/config/mongoose.js';
@@ -61,4 +65,30 @@ it('requires production email settings and a trusted HTTPS origin', () => {
     expect(() => parseEnv(production)).toThrow(/RESEND_API_KEY/);
     expect(() => parseEnv({ ...production, RESEND_API_KEY: 'test-only', MAIL_FROM: 'mail@example.test',
         PUBLIC_ORIGIN: 'http://example.test' })).toThrow(/HTTPS/);
+});
+
+it('DOC-05 documents every parsed setting and supports both startup profiles', () => {
+    const template = readFileSync(new URL('../.env.example', import.meta.url), 'utf8');
+    const { JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, CSRF_SECRET } = valid;
+    const secrets = { JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, CSRF_SECRET };
+    expect(parseEnv({ ...parse(template), ...secrets }).NODE_ENV).toBe('development');
+    const documented = parse(template.replace(/^# (?=[A-Z_]+=)/gm, ''));
+    expect(Object.keys(documented).sort()).toEqual([...environmentKeys].sort());
+    expect(parseEnv({ ...documented, ...secrets, NODE_ENV: 'production', RESEND_API_KEY: 'example' }).COOKIE_SECURE).toBe(true);
+});
+
+it('keeps liveness separate from unavailable or incompatible database readiness', async () => {
+    const admin = mongoose.connection.db.admin();
+    const spy = vi.spyOn(mongoose.connection.db, 'admin').mockReturnValue(admin);
+    const command = vi.spyOn(admin, 'command').mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('private'));
+    try {
+        for (let i = 0; i < 2; i++) {
+            const result = await request(app).get('/health/ready').expect(503);
+            expect(result.body.message).toBe('Not ready');
+            await request(app).get('/health/live').expect(200);
+        }
+    } finally {
+        command.mockRestore();
+        spy.mockRestore();
+    }
 });

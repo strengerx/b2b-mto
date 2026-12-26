@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { beforeEach, expect, it } from 'vitest';
 import request from 'supertest';
@@ -8,7 +9,21 @@ import users from '../../src/module/users/users.routes.js';
 import categories from '../../src/module/categories/categories.routes.js';
 import brands from '../../src/module/brands/brands.routes.js';
 import products from '../../src/module/products/products.routes.js';
-import spec from '../../src/config/swagger.js';
+import spec, { requestSections } from '../../src/config/swagger.js';
+import SwaggerParser from '@apidevtools/swagger-parser';
+import Ajv from 'ajv/dist/2020.js';
+import formats from 'ajv-formats';
+
+const ajv = formats(new Ajv({ strict: false }));
+const validators = new Map();
+function check(schema, data, key) {
+    if (!validators.has(schema)) validators.set(schema, ajv.compile({ ...schema, components: spec.components }));
+    const validate = validators.get(schema);
+    if (!validate(data)) throw new Error(key + ': ' + ajv.errorsText(validate.errors));
+}
+function operation(row) {
+    return spec.paths[row.path.replace(/:(\w+)/g, '{$1}')][row.method.toLowerCase()];
+}
 import { User } from '../../src/module/users/users.model.js';
 import { RefreshToken } from '../../src/module/auth/tokens/rft.model.js';
 import { outbox } from '../../src/module/auth/mail.js';
@@ -36,23 +51,60 @@ beforeEach(async () => {
     admin = await User.create({ name: 'Operator', role: 'ADMIN', email: 'admin@example.test', password });
 });
 
+it('DOC-003 imports the server without initializing browser storage', () => {
+    const output = execFileSync(process.execPath, ['--input-type=module', '-e',
+        "process.on('warning', warning => console.log(warning.message)); await import('./src/app.js');"],
+    { encoding: 'utf8' });
+    expect(output).not.toMatch(/localStorage/);
+});
+
 it('matches registered Express operations and OpenAPI status, including nested mounts', async () => {
     const mounted = router.stack.filter(layer => layer.handle.stack);
     expect(mounted).toHaveLength(5);
     expect(app.router.stack.some(layer => layer.handle === router && layer.match('/api/v1'))).toBe(true);
     const collect = (stack, prefix) => stack.filter(layer => layer.route).flatMap(({ route }) =>
         Object.keys(route.methods).map(method => method.toUpperCase() + ' ' + (prefix + route.path).replace(/(.)\/$/, '$1')));
-    const actual = collect(app.router.stack, '');
+    const actual = collect(app.router.stack, '').filter(key => !key.startsWith('GET /api-docs/'));
     for (const module of [auth, users, categories, brands, products]) {
         expect(mounted.some(layer => layer.handle === module.routes && layer.match(module.basePath))).toBe(true);
         actual.push(...collect(module.routes.stack, '/api/v1' + module.basePath));
     }
     expect(actual.sort()).toEqual(inventory.map(row => row.key).sort());
+    const documented = Object.entries(spec.paths).flatMap(([path, methods]) =>
+        Object.keys(methods).map(method => method.toUpperCase() + ' ' + path.replace(/\{(\w+)\}/g, ':$1')));
+    expect(documented.sort()).toEqual(actual);
+    const contract = (await api.get('/api-docs/openapi.json').expect(200)).body;
+    expect(contract).toEqual(JSON.parse(JSON.stringify(spec)));
+    await SwaggerParser.validate(contract);
     for (const row of inventory) {
-        const path = row.path.replace(/:(\w+)/g, '{$1}');
-        expect(row.openapi, row.key).toBe(spec.paths[path]?.[row.method.toLowerCase()] ? 'present' : 'missing');
+        const op = operation(row);
+        expect(row.openapi).toBe('present');
+        expect(op.summary && op.description).toBeTruthy();
+        const schemes = op.security.map(entry => Object.keys(entry).sort());
+        const expected = { Admin: [['bearer']], Bearer: [['bearer']], Preview: [[], ['bearer']],
+            Public: [], Cookie: [['csrf', 'refresh']], Link: [] };
+        expect(schemes, row.key).toEqual(row.path.endsWith('/logout') ? [['csrf']] : expected[row.access]);
+        for (const status of row.failures.split(',')) expect(op.responses[status], row.key).toBeDefined();
         expect(row.schema && row.failures && row.workflow).toMatch(/^(Account|Catalog)$/);
+        const { body, params, query } = requestSections(row.schema);
+        expect(Boolean(op.requestBody), row.key).toBe(Boolean(body));
+        if (body) {
+            const { schema, example } = op.requestBody.content['application/json'];
+            check(schema, example, row.key);
+            body.parse(example);
+        }
+        const values = location => Object.fromEntries(op.parameters.filter(p => p.in === location)
+            .map(p => [p.name, p.example ?? p.schema.default]).filter(([, value]) => value !== undefined));
+        params?.parse(values('path'));
+        query?.parse(values('query'));
+        for (const response of Object.values(op.responses)) {
+            const resolved = response.$ref ? spec.components.responses[response.$ref.split('/').pop()] : response;
+            const { schema, example } = resolved.content['application/json'];
+            check(schema, example, row.key);
+        }
     }
+    for (const file of ['swagger-ui.css', 'swagger-ui-bundle.js', 'init.js'])
+        await api.get('/api-docs/' + file).expect(200);
     await api.get('/api-docs/').expect(200).expect(/Swagger UI/);
     for (const asset of ['', 'account.js', 'account.css']) await api.get('/account/' + asset).expect(200);
 });
@@ -81,6 +133,7 @@ it('rejects unexpected query keys before dispatch on every registered operation'
         if (access === 'Admin' || access === 'Bearer') call.set('Authorization', 'Bearer ' + signAccessToken(admin));
         const response = await call;
         expect(response.status, key).toBe(422);
+        check(spec.components.responses[422].content['application/json'].schema, response.body, key);
         expect(response.body.error.code, key).toBe('ERR_VALIDATION');
     }
 });
@@ -99,6 +152,7 @@ function workflow(name) {
         if (csrf) call.set('X-CSRF-Token', csrf);
         if (body) call.send(body);
         const response = await call.expect(Number(code));
+        check(operation(row).responses[code].content['application/json'].schema, response.body, key);
         expect(response.body.success, key).toBe(true);
         const { data, meta } = response.body;
         if (shape === 'null') expect(data).toBeNull();
@@ -117,6 +171,8 @@ it('Account: registration through recovery, rotation, logout and administrative 
     const email = 'member@example.test';
     const link = () => outbox.at(-1).text.split('#').at(-1);
     await run('GET', '/');
+    await run('GET', '/health/live');
+    await run('GET', '/health/ready');
     const user = await run('POST', 'users', { name: 'Member', email, password });
     expect(user.emailVerified).toBe(false);
     await run('POST', 'auth/resend-verification', { email });
