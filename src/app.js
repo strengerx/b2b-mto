@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { validate } from "./shared/middlewares/validate.js";
 import { success } from "./shared/responses/apiResponse.js";
 import express from "express";
@@ -20,6 +21,11 @@ const app = express();
 
 app.use(helmet())
 app.set("trust proxy", TRUST_PROXY_HOPS);
+// Fragment credentials stay in the browser; no action is consumed on GET.
+app.use("/account", express.static(fileURLToPath(new URL("./account/", import.meta.url)), {
+    setHeaders: res => res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" })
+}));
+
 app.use(cors(corsOptions));
 app.use(express.json({ limit: "15kb" }));
 app.use(cookieParser());

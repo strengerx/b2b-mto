@@ -90,3 +90,4 @@ temp/
 *.tgz
 *.zip
 .local-mongo/
+.local-mail/

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import { useDatabase } from './database.js';
@@ -32,6 +32,17 @@ describe('Cookie sessions', () => {
             await agent.post(auth + path + '?unknown=true').set('X-CSRF-Token', token).expect(422);
         }
         await agent.post(auth + '/refresh').set('X-CSRF-Token', token).expect(200);
+        await agent.post(auth + '/logout').set('X-CSRF-Token', token).expect(200);
+        await agent.post(auth + '/refresh').set('X-CSRF-Token', token).expect(401);
+    });
+
+    it('does not report logout success when database revocation failed', async () => {
+        const { agent, token } = await session('retry@example.test');
+        const failure = Object.assign(new Error('unavailable'), { name: 'MongoNetworkError' });
+        const spy = vi.spyOn(RefreshToken, 'findOneAndUpdate').mockRejectedValueOnce(failure);
+        try {
+            await agent.post(auth + '/logout').set('X-CSRF-Token', token).expect(503);
+        } finally { spy.mockRestore(); }
         await agent.post(auth + '/logout').set('X-CSRF-Token', token).expect(200);
         await agent.post(auth + '/refresh').set('X-CSRF-Token', token).expect(401);
     });

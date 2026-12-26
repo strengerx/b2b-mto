@@ -30,6 +30,9 @@ const schema = z.object({
     COOKIE_SECURE: flag.optional(),
     COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).optional(),
     CORS_ALLOWED_ORIGINS: origins.optional(),
+    PUBLIC_ORIGIN: z.url().optional(),
+    RESEND_API_KEY: z.string().trim().min(1).optional(),
+    MAIL_FROM: z.email().optional(),
     LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('info'),
     TRUST_PROXY_HOPS: integer(0, 255).default(0)
 });
@@ -49,11 +52,20 @@ export function parseEnv(input) {
     if (production && !env.COOKIE_SECURE) throw new Error('Production requires COOKIE_SECURE=true');
     if (env.COOKIE_SAME_SITE === 'none' && !env.COOKIE_SECURE)
         throw new Error('COOKIE_SAME_SITE=none requires COOKIE_SECURE=true');
+    if (production && (!env.PUBLIC_ORIGIN || !env.RESEND_API_KEY || !env.MAIL_FROM))
+        throw new Error('Production requires PUBLIC_ORIGIN, RESEND_API_KEY and MAIL_FROM');
+    if (Boolean(env.RESEND_API_KEY) !== Boolean(env.MAIL_FROM))
+        throw new Error('Set RESEND_API_KEY and MAIL_FROM together');
+    env.PUBLIC_ORIGIN ??= 'http://localhost:' + env.PORT;
+    const origin = new URL(env.PUBLIC_ORIGIN);
+    if (origin.origin !== env.PUBLIC_ORIGIN || !['http:', 'https:'].includes(origin.protocol)
+        || (production && origin.protocol !== 'https:'))
+        throw new Error('PUBLIC_ORIGIN must be an exact origin with HTTPS in production');
     return Object.freeze(env);
 }
 
 export const {
     NODE_ENV, PORT, MONGO_URI, MONGO_POOL_SIZE, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET,
     CSRF_SECRET, ACCESS_TTL_SECONDS, REFRESH_TTL_SECONDS, COOKIE_SECURE, COOKIE_SAME_SITE,
-    CORS_ALLOWED_ORIGINS, LOG_LEVEL, TRUST_PROXY_HOPS
+    CORS_ALLOWED_ORIGINS, LOG_LEVEL, TRUST_PROXY_HOPS, PUBLIC_ORIGIN, RESEND_API_KEY, MAIL_FROM
 } = parseEnv(process.env);

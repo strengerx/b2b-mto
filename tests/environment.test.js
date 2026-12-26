@@ -25,6 +25,7 @@ it.each([
 
 it('ENV-03 parses trusted origins, port and production cookie defaults', () => {
     expect(parseEnv({ ...valid, NODE_ENV: 'production', PORT: '4000',
+        PUBLIC_ORIGIN: 'https://api.example.test', MAIL_FROM: 'mail@example.test', RESEND_API_KEY: 'test-only',
         CORS_ALLOWED_ORIGINS: '["https://site.test"]' })).toMatchObject({
         PORT: 4000, COOKIE_SECURE: true, COOKIE_SAME_SITE: 'none',
         CORS_ALLOWED_ORIGINS: ['https://site.test']
@@ -53,4 +54,11 @@ it('ENV-04 commits a transaction on the development connection path', async () =
         await collection.insertOne({ committed: true }, { session });
     });
     expect(await collection.countDocuments({ committed: true })).toBe(1);
+});
+
+it('requires production email settings and a trusted HTTPS origin', () => {
+    const production = { ...valid, NODE_ENV: 'production' };
+    expect(() => parseEnv(production)).toThrow(/RESEND_API_KEY/);
+    expect(() => parseEnv({ ...production, RESEND_API_KEY: 'test-only', MAIL_FROM: 'mail@example.test',
+        PUBLIC_ORIGIN: 'http://example.test' })).toThrow(/HTTPS/);
 });

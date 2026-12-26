@@ -12,6 +12,7 @@ export const signAccessToken = (user) => {
     return jwt.sign(
         {
             sub: user._id.toString(),
+            ver: user.sessionVersion ?? 0,
             role: user.role,
             type: "access"
         },
@@ -35,6 +36,7 @@ export const signRefreshToken = (user) => {
     const token = jwt.sign(
         {
             sub: user._id.toString(),
+            ver: user.sessionVersion ?? 0,
             type: "refresh",
             jti
         },
@@ -52,6 +54,7 @@ export const signRefreshToken = (user) => {
 
 export const verifyAccessToken = (token) => {
     return jwt.verify(token, jwtConfig.accessToken.secret, {
+        algorithms: [jwtConfig.accessToken.algorithm],
         issuer: jwtConfig.issuer,
         audience: jwtConfig.audience
     });
@@ -59,6 +62,7 @@ export const verifyAccessToken = (token) => {
 
 export const verifyRefreshToken = (token) => {
     return jwt.verify(token, jwtConfig.refreshToken.secret, {
+        algorithms: [jwtConfig.refreshToken.algorithm],
         issuer: jwtConfig.issuer,
         audience: jwtConfig.audience
     });

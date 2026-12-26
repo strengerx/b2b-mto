@@ -75,6 +75,8 @@ export const show = catchAsync(async (req, res) => {
 
 export const update = catchAsync(async (req, res) => {
     const allowedUpdates = pickFields(req.validated.body, [...USER_FIELDS.update, ...USER_FIELDS.roleUpdate]);
+    if (allowedUpdates.role && req.user.id.toLowerCase() === req.validated.params.id.toLowerCase())
+        throw new AppError("Administrators cannot change their own role", 403);
     const result = await userService.updateById(req.validated.params.id, allowedUpdates);
 
     if (!result.data)
@@ -132,4 +134,14 @@ export const restore = catchAsync(async (req, res) => {
         formatUser(result.data),
         "User restored"
     );
+});
+export const changePassword = catchAsync(async (req, res) => {
+    await userService.changePassword(req.user.id, req.validated.body);
+    return success(res, null, "Password changed. Sign in again.");
+});
+
+export const setActive = active => catchAsync(async (req, res) => {
+    const { data } = await userService.setActiveStatus(req.validated.params.id, active);
+    if (!data) throw new AppError("User not found", 404);
+    return success(res, formatUser(data), active ? "User activated" : "User deactivated");
 });

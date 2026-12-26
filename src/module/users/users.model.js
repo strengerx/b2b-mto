@@ -20,10 +20,13 @@ const userSchema = {
         required: true,
         select: false
     },
+    // Legacy accounts have no flag. Registration explicitly starts pending.
+    emailVerified: { type: Boolean, default: true },
+    sessionVersion: { type: Number, default: 0, min: 0 },
     role: {
         type: String,
         enum: Object.values(ROLES),
-        default: "CLIENT",
+        default: ROLES.CLIENT,
         required: true
     }
 }

@@ -11,6 +11,8 @@ export const USER_FIELDS = Object.freeze({
         "name",
         "email",
         "role",
+        "isActive",
+        "emailVerified",
         "createdAt",
         "updatedAt"
     ],
@@ -35,6 +37,8 @@ export const USER_FIELDS = Object.freeze({
         "name",
         "email",
         "role",
+        "isActive",
+        "emailVerified",
         "createdAt",
         "updatedAt",
         "__v"

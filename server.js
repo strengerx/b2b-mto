@@ -1,3 +1,4 @@
+import { ensureAccountIndexes } from './src/module/auth/account.actions.js';
 import http from 'http';
 import app from './src/app.js';
 import { PORT, NODE_ENV } from './src/config/env.js';
@@ -6,6 +7,7 @@ import { connectDB } from './src/config/mongoose.js';
 const startServer = async () => {
     try {
         await connectDB();
+        await ensureAccountIndexes();
 
         const server = http.createServer(app);
 

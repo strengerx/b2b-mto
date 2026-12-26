@@ -1,4 +1,4 @@
-import { NODE_ENV, CORS_ALLOWED_ORIGINS } from "./env.js";
+import { NODE_ENV, CORS_ALLOWED_ORIGINS, PUBLIC_ORIGIN } from "./env.js";
 
 const DEV_ORIGINS = [/^http:\/\/.*\.localhost:\d+$/,
     "http://localhost:5500",
@@ -26,7 +26,7 @@ export const corsOptions = {
             return callback(null, true);
         }
 
-        if (isOriginAllowed(origin)) {
+        if (origin === PUBLIC_ORIGIN || isOriginAllowed(origin)) {
             return callback(null, true);
         }
 

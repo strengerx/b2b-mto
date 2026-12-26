@@ -9,7 +9,7 @@ import {
 } from "./auth.constants.js";
 
 export const findEligibleAccount = (filter) =>
-    User.findOne({ ...filter, deletedAt: null, isActive: { $ne: false } });
+    User.findOne({ ...filter, deletedAt: null, isActive: { $ne: false }, emailVerified: { $ne: false } });
 
 /**
  * Verifies user credentials with security hardening

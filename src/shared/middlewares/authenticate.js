@@ -20,7 +20,7 @@ export async function authenticate(req, res, next) {
 
     // Resolve authorization from current state, not a potentially stale JWT role.
     const user = await findEligibleAccount({ _id: payload.sub });
-    if (!user || user.isBlocked) return next(unauthorized('Account unavailable'));
+    if (!user || user.isBlocked || (payload.ver ?? 0) !== (user.sessionVersion ?? 0)) return next(unauthorized('Account unavailable'));
     req.user = { id: payload.sub, role: user.role };
     return next();
 }

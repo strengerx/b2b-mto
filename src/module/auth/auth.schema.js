@@ -1,12 +1,9 @@
+import { confirmed, userSchema } from "../users/users.schema.js";
 import { z } from "zod"
 
 export const loginSchema = {
     body: z.strictObject({
-        email: z
-            .string()
-            .trim()
-            .email("Invalid email format")
-            .toLowerCase(),
+        email: userSchema.body.shape.email,
 
         password: z
             .string()
@@ -17,3 +14,8 @@ export const loginSchema = {
             .regex(/[0-9]/, "Password must contain at least one number")
     })
 }
+
+const token = z.string().regex(/^[a-f0-9]{64}$/);
+export const requestEmail = { body: userSchema.body.pick({ email: true }) };
+export const resetPassword = { body: confirmed({ token }) };
+export const verifyEmail = { body: z.strictObject({ token }) };

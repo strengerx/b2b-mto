@@ -27,7 +27,12 @@ export const storeRefreshToken = async ({
 export const revokeRefreshToken = async (refreshTokenJwt) => {
     if (!refreshTokenJwt) return;
 
-    const payload = verifyRefreshToken(refreshTokenJwt);
+    let payload;
+    try {
+        payload = verifyRefreshToken(refreshTokenJwt);
+    } catch {
+        return; // Invalid or expired cookies can simply be cleared.
+    }
 
     if (!payload?.jti) return;
 
@@ -38,13 +43,13 @@ export const revokeRefreshToken = async (refreshTokenJwt) => {
     );
 };
 
-export const revokeAllRefreshTokens = async (userId) => {
+export const revokeAllRefreshTokens = async (userId, session = null) => {
     if (!userId) return;
 
     await RefreshToken.updateMany(
         { userId, revokedAt: null },
         { revokedAt: new Date() },
-        { runValidators: true }
+        { runValidators: true, session }
     );
 };
 

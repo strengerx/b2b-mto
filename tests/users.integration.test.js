@@ -1,3 +1,4 @@
+import { outbox } from '../src/module/auth/mail.js';
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import { useDatabase } from './database.js';
@@ -31,6 +32,8 @@ describe('Users Module - Integration Tests', () => {
                 const response = await api.post('/api/v1/auth/login').send({ email, password }).expect(200);
                 return 'Bearer ' + response.body.data.accessToken;
             }
+            const token = outbox.find(message => message.to === email).text.split('#').at(-1);
+            await api.post('/api/v1/auth/verify-email').send({ token }).expect(200);
             const clientAuth = await login(email);
             const adminAuth = await login(admin.email);
             await api.patch(users + '/me').set('Authorization', clientAuth)

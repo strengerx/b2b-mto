@@ -1,3 +1,4 @@
+import { requestAction, completeAction } from "./account.actions.js";
 import { resetCsrfSession } from "../../shared/middlewares/csrfProtection.js";
 import { refreshTokenCookie, clearRefreshTokenCookie } from "../../config/cookie.config.js";
 import { success } from "../../shared/responses/apiResponse.js";
@@ -29,13 +30,7 @@ export const login = catchAsync(async (req, res) => {
 export const logout = catchAsync(async (req, res) => {
     const refreshJwt = req.cookies?.[refreshTokenCookie.name];
 
-    if (refreshJwt) {
-        try {
-            await revokeRefreshToken(refreshJwt);
-        } catch {
-            // ignore - still clear cookie
-        }
-    }
+    if (refreshJwt) await revokeRefreshToken(refreshJwt);
 
     res.clearCookie(refreshTokenCookie.name, { ...clearRefreshTokenCookie });
 
@@ -58,7 +53,7 @@ export const refresh = catchAsync(async (req, res, next) => {
     if (payload.type !== "refresh") return next(unauthorized("Invalid token type"));
 
     const user = await authService.findEligibleAccount({ _id: payload.sub });
-    if (!user || user.isBlocked) return next(unauthorized("Invalid token subject"));
+    if (!user || user.isBlocked || (payload.ver ?? 0) !== (user.sessionVersion ?? 0)) return next(unauthorized("Invalid token subject"));
 
     // Generate new tokens
     const { accessToken, refreshToken, refreshTokenMeta } = generateTokens(user);
@@ -77,4 +72,14 @@ export const refresh = catchAsync(async (req, res, next) => {
     res.cookie(refreshTokenCookie.name, refreshToken, { ...refreshTokenCookie });
 
     return success(res, { accessToken }, "Token refreshed");
+});
+export const requestLink = purpose => catchAsync(async (req, res) => {
+    await requestAction(req.validated.body.email, purpose);
+    return success(res, null, "If the account is eligible, an email will be sent.");
+});
+
+export const completeLink = purpose => catchAsync(async (req, res) => {
+    const { token, newPassword } = req.validated.body;
+    await completeAction(purpose, token, newPassword);
+    return success(res, null, purpose === "verify" ? "Email verified." : "Password reset. Sign in again.");
 });
