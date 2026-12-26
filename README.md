@@ -72,6 +72,24 @@ The API is mounted under `/api/v1`.
 
 A health-style root endpoint is available at `/`. Swagger UI is exposed at `/api-docs`, and a CSRF token endpoint is available at `/api/v1/csrf-token`.
 
+### Response and list contract (Phase 2)
+
+JSON responses include `success`, `message`, `data` and `meta`. Errors additionally contain `error: { code, message, requestId }`. Match the ID with the `X-Request-ID` header or `meta.requestId`. Existing `status`, `code`, `errors`, `_id` and `meta.pages` fields remain available. The CSRF endpoint also retains top-level `csrfToken`.
+
+- **Client migration:** schema validation now returns 422 rather than 400. Malformed JSON, malformed identifiers and invalid domain references remain 400. Repeating a delete or restoring an active record returns 409; a missing record returns 404. Deleted records cannot be updated. Successful deletes return 200 with a JSON body.
+- Primary lists use `page` (1?1,000,000, default 1), `limit` (1?100, default 20) and trimmed literal `search` (up to 150 characters). Invalid values and unknown query keys return 422. Only admins may request `includeDeleted=true` on primary lists.
+- Use `sortBy=name&sortOrder=asc`. Explicit sort fields default to descending. Alternatively use `sort=name` or `sort=-name`; do not mix syntaxes. Ties are resolved by `_id`. Without a sort, brands and categories use ascending display order, users newest creation first, products descending ID.
+- Paginated results include `meta.page`, `limit`, `total`, `totalPages`, `hasNextPage` and `hasPreviousPage`. Trees, breadcrumbs and direct relationship arrays are not paginated.
+
+| List | Business filters | Sort fields |
+|---|---|---|
+| Brands | country, isFeatured, isVerified, showInHomepage | name, slug, order, createdAt, updatedAt, metrics.productCount, metrics.popularityScore |
+| Categories | parentId, isFeatured, showInMenu | name, slug, order, level, createdAt, updatedAt |
+| Products | categoryId, brandId, fulfillment | name, sku, createdAt |
+| Users | role | name, email, role, createdAt, updatedAt |
+
+Boolean filters accept `true` or `false`. Brand text search uses `q` with relevance ordering; top and trending lists retain their dedicated ranking.
+
 ### Cookie sessions
 
 After login, keep the refresh cookie and request `GET /api/v1/csrf-token`. Keep the cookie from that response too, and send the returned `csrfToken` as the `X-CSRF-Token` header on both `POST /api/v1/auth/refresh` and `POST /api/v1/auth/logout`. Cross-origin browser clients must use `credentials: "include"` on these requests and on login. A missing or invalid CSRF token returns `403` with code `EBADCSRFTOKEN`.
@@ -219,13 +237,11 @@ Before deploying to production, review all security configuration for your deplo
 ## Roadmap / recommended improvements
 
 - Add a single, documented API versioning strategy
-- Standardize response and error schemas across every module
 - Add request correlation IDs and structured logging
 - Expand integration and authorization tests
 - Add CI for linting, tests, dependency/security checks, and builds
 - Add Docker/production deployment documentation
 - Add database indexes and query-performance guidance
-- Add pagination, filtering, sorting, and search contracts for catalog endpoints
 - Document authentication/session lifecycle and token storage strategy
 - Add OpenAPI examples for every public endpoint
 - Add health/readiness endpoints for production orchestration

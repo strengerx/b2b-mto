@@ -8,13 +8,13 @@ CAT-001 | Missing integrity checker | P0 | Reproduced in Phase 0
 CAT-002 | Descendant hierarchy corruption | P0 | Open
 CAT-003 | Stale breadcrumbs | P0 | Reproduced in Phase 0
 CAT-004 | Subtree depth violation | P0 | Open
-CAT-005 | Incorrect product count helpers | P1 | Open
+CAT-005 | Incorrect product count helpers | P1 | Closed Phase 2 - 6e1767d; see [verification](phase-02.md#verification-record)
 CAT-006 | Client-controlled metrics | P1 | Open
 CAT-007 | Repeated tree queries | P2 | Open
 CAT-008 | Incorrect Mongoose middleware | P1 | Closed Phase 1 - 04f3074; see [verification](phase-01.md#verification-record)
 BRD-001 | Missing popularity method | P0 | Reproduced in Phase 0
-BRD-002 | Ignored filters | P1 | Reproduced in Phase 0
-BRD-003 | Sorting mismatch | P1 | Reproduced in Phase 0
+BRD-002 | Ignored filters | P1 | Closed Phase 2 - 6e1767d; see [verification](phase-02.md#verification-record)
+BRD-003 | Sorting mismatch | P1 | Closed Phase 2 - 6e1767d; see [verification](phase-02.md#verification-record)
 BRD-004 | View counting inconsistency | P2 | Open
 PRD-001 | Association lifecycle | P0 | Open
 PRD-002 | Counter reconciliation | P1 | Open
@@ -24,9 +24,9 @@ USR-002 | Missing account endpoints | P1 | Open
 USR-003 | Invalid role reference | P0 | Open
 AUTH-001 | Account recovery | P1 | Open
 AUTH-002 | Email verification | P1 | Open
-BASE-001 | Delete and restore consistency | P0 | Open
-BASE-002 | Update validation | P0 | Open
-BASE-003 | Response and query contracts | P1 | Open
+BASE-001 | Delete and restore consistency | P0 | Closed Phase 2 - 6e1767d; see [verification](phase-02.md#verification-record)
+BASE-002 | Update validation | P0 | Closed Phase 2 - 6e1767d; see [verification](phase-02.md#verification-record)
+BASE-003 | Response and query contracts | P1 | Closed Phase 2 - 6e1767d; see [verification](phase-02.md#verification-record)
 DEP-001 | Dependency advisories | P0 | Closed Phase 1 - 04f3074, 8440e42; see [verification](phase-01.md#verification-record)
 TEST-001 | Test instability | P0 | Closed Phase 1 - 04f3074, 8440e42; see [verification](phase-01.md#verification-record)
 DOC-001 | Incomplete OpenAPI | P1 | Open

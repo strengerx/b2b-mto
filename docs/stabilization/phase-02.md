@@ -182,14 +182,38 @@ BASE-15 | Duplicate unique value | Consistent conflict response
 
 ## Acceptance criteria
 
-- [ ] All modules use the agreed response contract.
-- [ ] No unresolved promises appear in response data.
-- [ ] Pagination behaves consistently.
-- [ ] Sorting uses validated fields.
-- [ ] Module-specific filters reach database query construction.
-- [ ] Delete and restore enforce defined transitions.
-- [ ] Transaction sessions propagate correctly.
-- [ ] Atomic updates respect applicable validation.
-- [ ] Existing supported endpoints remain functional.
+- [x] All modules use the agreed response contract.
+- [x] No unresolved promises appear in response data.
+- [x] Pagination behaves consistently.
+- [x] Sorting uses validated fields.
+- [x] Module-specific filters reach database query construction.
+- [x] Delete and restore enforce defined transitions.
+- [x] Transaction sessions propagate correctly.
+- [x] Atomic updates respect applicable validation.
+- [x] Existing supported endpoints remain functional.
 
 ---
+
+## Verification record
+
+**Completed 2026-12-26** on `refactor/phase-02-base-service`, based on `f57a2ce`. Implementation and tests: `6e1767d`. No data migration required. See the [client migration notes](../../README.md#response-and-list-contract-phase-2).
+
+### Decisions
+
+- The shared service owns validated paging, sorting, projections, common persistence and conditional transitions. Each module defines its own field allowlist and business filters. Trusted filters, transaction sessions and permission to include deleted records are passed separately from public query input.
+- The shared HTTP formatter preserves legacy fields alongside the new success flag, error object and request ID. Schema failures are 422. Missing records remain 404; invalid repeated lifecycle writes are 409. Signed legacy sorts remain supported. Explicit sortBy without sortOrder means descending, so ascending clients must specify asc.
+- Conditional writes include the previous deletion state in the database predicate. Only a failed match needs a follow-up existence check. Product counters are only adjusted on successful transitions. The unused document soft-delete shortcut was removed so it cannot bypass the service.
+- Shared update paths validate assignments, reject protected fields and constrain numerical increments in the database predicate. Product counter changes use eligibility and range checks. Category cascade writes validate calculated depth before bulk updates; parent validators and hooks use the transaction session. Document saves retain model validation. Shared transaction helpers join an active session instead of nesting transactions.
+- These changes close BASE-001, BASE-002, BASE-003, CAT-005, BRD-002 and BRD-003. BRD-004 remains for Phase 5: the original audit incorrectly described view counting as unwired. Brand detail already increments views, but formats the pre-increment document.
+
+### Evidence
+
+- Before implementation: all 16 initial cases in the [shared contract suite](../../tests/shared.contracts.test.js) failed. They reproduced missing response metadata, ignored filters, invalid pagination, duplicate transitions, unresolved counters and writes that survived rollback.
+- BASE-01 through BASE-07: active/deleted reads, admin access, repeated and missing transitions, concurrent delete and restore, and category cascade conflicts.
+- BASE-08 through BASE-11: atomic assignment and counter bounds, protected fields, invalid paging/sorting, empty results and deterministic ties.
+- BASE-12: one caller transaction created parent, child, brand and product, updated/read records, deleted/restored products and brands, changed counters and promoted a child. An intentional abort left none of the created records.
+- BASE-13 through BASE-15: persisted module filters, explicit false values, text search, promise rejection before JSON serialization, duplicate-key 409 and malformed JSON 400. Additional checks cover error redaction, 503, authentication and CSRF compatibility.
+- Final `npm run lint`: clean. Final `npm test`: 255/255 passed across 11 files (231 existing plus 24 new). The existing Node 26 Swagger warning is tracked as DOC-003.
+- Separate `npm test -- --config tests/phase-00.config.js`: one passing smoke check, three expected failures (CAT-001, CAT-003 and BRD-001). The two brand query probes now have passing default-suite coverage. Remaining probes concern the Phase 4 integrity checker and breadcrumbs, and the Phase 5 popularity method.
+
+Next: [Phase 3](phase-03.md).
