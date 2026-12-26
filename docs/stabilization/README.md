@@ -15,5 +15,5 @@ Phase | Status
 [Phase 6 — Product lifecycle and catalog consistency](phase-06.md) | Complete - [evidence](phase-06.md#verification-record)
 [Phase 7 — Authentication and user management](phase-07.md) | Complete - [evidence](phase-07.md#verification-record)
 [Phase 8 — Integration testing and performance](phase-08.md) | Complete - [evidence](phase-08.md#verification-record)
-[Phase 9 — OpenAPI documentation and developer experience](phase-09.md) | Not started
+[Phase 9 — OpenAPI documentation and developer experience](phase-09.md) | Complete - [evidence](phase-09.md#verification-record)
 [Phase 10 — CI and production readiness](phase-10.md) | Not started

@@ -109,13 +109,42 @@ DOC-06 | Validate documented maintenance commands | Commands work
 
 ## Acceptance criteria
 
-- [ ] Every registered endpoint appears in OpenAPI.
-- [ ] Swagger UI loads correctly.
-- [ ] Request and response examples are valid.
-- [ ] Authentication integration is documented.
-- [ ] Catalog lifecycle rules are documented.
-- [ ] A developer can start the application from a clean checkout.
-- [ ] API versioning and compatibility are documented.
-- [ ] Maintenance commands are documented.
+- [x] Every registered endpoint appears in OpenAPI.
+- [x] Swagger UI loads correctly.
+- [x] Request and response examples are valid.
+- [x] Authentication integration is documented.
+- [x] Catalog lifecycle rules are documented.
+- [x] A developer can start the application from a clean checkout.
+- [x] API versioning and compatibility are documented.
+- [x] Maintenance commands are documented.
 
 ---
+
+## Verification record
+
+**Complete** on docs/phase-09-openapi. Implementation: c951284. [Developer guide](../../README.md#developer-guide) / [ADR-001 through ADR-010](../adr/README.md) / [operation inventory](routes.md).
+
+### Scope and compatibility
+
+The previous specification contained three of 53 JSON operations. The new document covers those 53 plus two working probes: 55 operations across 42 path templates. GET /health/live requires no database. GET /health/ready verifies the live connection and transaction-capable writable topology after startup validation, returning 503 without internal diagnostics when unavailable. The probes use data.status in the existing envelope. They do not certify mail delivery or every database permission. Phase 10 still owns CI and release readiness.
+
+The existing /api/v1 mounts, root and protected compatibility routes remain in place. No data migration or new environment variables. Swagger UI serves local assets with the existing Helmet script policy. Same-origin browser GETs without Origin can use Try it out; supplied origins still go through the configured policy. Account pages, Swagger resources, the contract itself, automatic HEAD/OPTIONS and CLI-only maintenance are not additional business operations.
+
+### Evidence
+
+ID | Result
+--- | ---
+DOC-01 | [HTTP contract tests](../../tests/e2e/workflows.test.js) fetched /api-docs/openapi.json, checked it against the generated object and passed Swagger Parser validation for OpenAPI 3.1.0.
+DOC-02 | Exact mounted method/path equality in both directions; all 55 operations and their security requirements matched. No missing or extra business operations.
+DOC-03 | Ajv 2020 validated request and response examples and actual workflow successes and validation errors. Zod parsed the body examples and path and query defaults. The browser rendered 55 operation panels and executed GET /health/ready with HTTP 200 and data.status ready. Fresh Node import and full runs showed no localStorage warning.
+DOC-04 | Detached clean checkout of c951284 on Windows, Node 26.14.0: npm ci, template with generated secrets and isolated URI/port, disposable single-member WiredTiger replica set, node server.js (the start script). Both probes, the products list and contract returned 200. The test server, replica and checkout were removed. npm reported skipped dependency install hooks; no override was required.
+DOC-05 | [Environment tests](../../tests/environment.test.js) compared the example keys to the parser and exercised development and production profiles using test secrets. Incompatible and failed database checks returned 503 while liveness stayed 200.
+DOC-06 | Both npm check commands returned valid reports in the clean checkout. [CLI regression](../../tests/contracts/maintenance.test.js) seeded incorrect counts and levels, verified findings, dry runs, execution, rechecks and rollback including expected exit 2 after restoring the original defect.
+
+### Final checks
+
+- npm test and clean-checkout npm run test:coverage: 361/361 tests in 22 files each. Statements 91.56%, branches 86.35%, functions 96.56%, lines 93.61%. Separate Phase 0 probes: 4/4.
+- npm run lint passed. npm audit --audit-level=low reported zero vulnerabilities. No deployment, external mail or production database changes.
+- [Installation](../installation.md), [session integration](../authentication.md), [permissions](../authorization.md), [versioning](../api-conventions.md), [catalog maintenance](../catalog-integrity.md) and [deployment](../deployment.md) are linked from the project guide.
+
+Next: [Phase 10 - CI and production readiness](phase-10.md).

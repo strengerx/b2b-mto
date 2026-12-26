@@ -4,6 +4,14 @@
 
 B2B MTO is an API-oriented backend organized around independent modules for **authentication, users, categories, products, and brands**. It includes security middleware, request validation, API documentation, database persistence, centralized error handling, and automated testing infrastructure.
 
+## Developer guide
+
+- [First local run](docs/installation.md) / [Environment settings](docs/environment.md) / [Troubleshooting](docs/troubleshooting.md)
+- [Architecture](docs/architecture.md) / [Database](docs/database.md) / [Architecture decisions](docs/adr/README.md)
+- [API conventions and versioning](docs/api-conventions.md) / [Authentication](docs/authentication.md) / [Authorization](docs/authorization.md)
+- [Category hierarchy](docs/category-hierarchy.md) / [Product lifecycle](docs/product-lifecycle.md) / [Maintenance](docs/catalog-integrity.md)
+- [Verification](docs/testing.md) / [Deployment](docs/deployment.md) / [Phase records](docs/stabilization/README.md)
+
 ## Highlights
 
 - Modular Express 5 architecture
@@ -70,14 +78,14 @@ The API is mounted under `/api/v1`.
 | Products | Public catalog reads and admin-only product creation, updates, and soft deletion |
 | Brands | Brand management |
 
-A health-style root endpoint is available at `/`. Swagger UI is exposed at `/api-docs`, and a CSRF token endpoint is available at `/api/v1/csrf-token`.
+GET / and /protected remain compatibility endpoints. Use GET /health/live for process liveness and GET /health/ready for database readiness (503 when unavailable). GET /api/v1/csrf-token issues browser CSRF credentials.
 
 ### Response and list contract (Phase 2)
 
 JSON responses include `success`, `message`, `data` and `meta`. Errors additionally contain `error: { code, message, requestId }`. Match the ID with the `X-Request-ID` header or `meta.requestId`. Existing `status`, `code`, `errors`, `_id` and `meta.pages` fields remain available. The CSRF endpoint also retains top-level `csrfToken`.
 
 - **Client migration:** schema validation now returns 422 rather than 400. Malformed identifiers return 422. Malformed JSON and invalid domain references remain 400. Repeating a delete or restoring an active record returns 409; a missing record returns 404. Deleted records cannot be updated. Successful deletes return 200 with a JSON body.
-- Primary lists use `page` (1?1,000,000, default 1), `limit` (1?100, default 20) and trimmed literal `search` (up to 150 characters). Invalid values and unknown query keys return 422. Only admins may request `includeDeleted=true` on primary lists.
+- Primary lists use `page` (1 to 1,000,000, default 1), `limit` (1 to 100, default 20) and trimmed literal `search` (up to 150 characters). Invalid values and unknown query keys return 422. Only admins may request `includeDeleted=true` on primary lists.
 - Use `sortBy=name&sortOrder=asc`. Explicit sort fields default to descending. Alternatively use `sort=name` or `sort=-name`; do not mix syntaxes. Ties are resolved by `_id`. Without a sort, brands and categories use ascending display order, users newest creation first, products descending ID.
 - Paginated results include `meta.page`, `limit`, `total`, `totalPages`, `hasNextPage` and `hasPreviousPage`. Trees, breadcrumbs and direct relationship arrays are not paginated.
 
@@ -202,7 +210,7 @@ Only explicit execution writes derived ancestry, levels and direct non-deleted p
 - **Helmet**
 - **CORS**
 - **express-rate-limit**
-- **Swagger UI + static OpenAPI specification**
+- **Swagger UI + OpenAPI 3.1 generated from operation metadata and Zod**
 - **Vitest / Supertest**
 
 ## Getting started
@@ -280,13 +288,9 @@ Tests use a disposable one-node WiredTiger replica set, two workers at most, and
 
 ## API documentation
 
-Run the application and open:
+Open [Swagger UI](http://localhost:3000/api-docs/) or download the [OpenAPI 3.1 JSON](http://localhost:3000/api-docs/openapi.json). Substitute your configured port. The UI and scripts are served locally; no remote validator receives the contract.
 
-```text
-http://localhost:<PORT>/api-docs
-```
-
-Swagger is generated from the project's API documentation configuration.
+The [route inventory](docs/stabilization/routes.md) covers 55 business and probe operations. Use **Try it out** on GET /health/ready first. Replace sample IDs and credentials before submitting requests. Follow the [session walkthrough](docs/authentication.md) for bearer, refresh cookie and CSRF handling. Maintenance writes are [CLI operations](docs/catalog-integrity.md), not HTTP routes.
 
 ## Project structure
 
@@ -314,16 +318,12 @@ Security is treated as a cross-cutting concern rather than being limited to auth
 
 Before deploying to production, review all security configuration for your deployment model, especially trusted origins, cookies, CSRF strategy, JWT secrets/keys, rate limits, database credentials, logging, and proxy configuration.
 
-## Roadmap / recommended improvements
+## Known limitations and roadmap
 
-- Add a single, documented API versioning strategy
-- Add request correlation IDs and structured logging
-- Expand integration and authorization tests
-- Add CI for linting, tests, dependency/security checks, and builds
-- Add Docker/production deployment documentation
-- Add database indexes and query-performance guidance
-- Add OpenAPI examples for every public endpoint
-- Add health/readiness endpoints for production orchestration
+- No standalone MongoDB support or automatic first-admin signup. Production requires index provisioning and an eligible administrator.
+- Development mail is local; delivery failures have no background retry queue. In-process rate limits are not a distributed quota.
+- Public product totals can still scan all eligible records. The [local performance measurements](docs/stabilization/phase-08.md#performance-and-indexes) are not a production throughput guarantee.
+- [Phase 10](docs/stabilization/phase-10.md) covers CI, deployment validation and final release checks. Health probes do not verify outbound mail or all database permissions.
 
 ## Development philosophy
 

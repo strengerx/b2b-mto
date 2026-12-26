@@ -29,11 +29,11 @@ BASE-002 | Update validation | P0 | Closed Phase 2 - 6e1767d; see [verification]
 BASE-003 | Response and query contracts | P1 | Closed Phase 2 - 6e1767d; see [verification](phase-02.md#verification-record)
 DEP-001 | Dependency advisories | P0 | Closed Phase 1 - 04f3074, 8440e42; see [verification](phase-01.md#verification-record)
 TEST-001 | Test instability | P0 | Closed Phase 1 - 04f3074, 8440e42; see [verification](phase-01.md#verification-record)
-DOC-001 | Incomplete OpenAPI | P1 | Open - Phase 9; [Phase 8 inventory](routes.md) confirms 3 of 53 JSON operations documented
-OPS-001 | Missing CI and readiness checks | P0 | Open
+DOC-001 | Incomplete OpenAPI | P1 | Closed Phase 9 - c951284; [55 operations](routes.md)
+OPS-001 | Missing CI and readiness checks | P0 | Open - probes verified in Phase 9 (c951284); CI and release checks remain Phase 10
 OPS-002 | Missing lint script | P1 | Closed Phase 1 - 04f3074; see [verification](phase-01.md#verification-record)
 OPS-003 | Five existing ESLint errors | P1 | Closed Phase 1 - 04f3074; see [verification](phase-01.md#verification-record)
 DOC-002 | Local replica set setup example missing | P1 | Closed Phase 1 - 04f3074; see [verification](phase-01.md#verification-record)
-DOC-003 | Node 26 experimental localStorage warning in Swagger UI bundle | P2 | Open - Phase 9
+DOC-003 | Node 26 experimental localStorage warning in Swagger UI bundle | P2 | Closed Phase 9 - c951284; [fresh import and browser checks](phase-09.md#verification-record)
 TEST-002 | Fixture teardown closed unrelated connections | P1 | Closed Phase 8 - c357cea; [cleanup regression](../../tests/contracts/cleanup.test.js)
 PERF-001 | Public brand page scanned 200 documents for 20 records | P2 | Closed Phase 8 - c357cea; [query-plan regression](../../tests/performance/catalog.benchmarks.js)
