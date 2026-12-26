@@ -12,10 +12,10 @@ CAT-005 | Incorrect product count helpers | P1 | Closed Phase 2 - 6e1767d; see [
 CAT-006 | Client-controlled metrics | P1 | Closed Phase 3 - 81d3c55; see [verification](phase-03.md#verification-record)
 CAT-007 | Repeated tree queries | P2 | Closed Phase 3 - 81d3c55; see [verification](phase-03.md#verification-record)
 CAT-008 | Incorrect Mongoose middleware | P1 | Closed Phase 1 - 04f3074; see [verification](phase-01.md#verification-record)
-BRD-001 | Missing popularity method | P0 | Reproduced in Phase 0
+BRD-001 | Missing popularity method | P0 | Closed Phase 5 - 31287ee; see [verification](phase-05.md#verification-record)
 BRD-002 | Ignored filters | P1 | Closed Phase 2 - 6e1767d; see [verification](phase-02.md#verification-record)
 BRD-003 | Sorting mismatch | P1 | Closed Phase 2 - 6e1767d; see [verification](phase-02.md#verification-record)
-BRD-004 | View counting inconsistency | P2 | Open
+BRD-004 | View counting inconsistency | P2 | Closed Phase 5 - 31287ee; see [verification](phase-05.md#verification-record)
 PRD-001 | Association lifecycle | P0 | Open
 PRD-002 | Counter reconciliation | P1 | Open
 PRD-003 | Catalog integration coverage | P1 | Open

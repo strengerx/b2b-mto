@@ -122,13 +122,35 @@ BRD-18 | Featured endpoint with inactive brand | Inactive brand excluded
 
 ## Acceptance criteria
 
-- [ ] Popularity endpoint is operational.
-- [ ] Every accepted filter changes query behavior correctly.
-- [ ] Combined filters work.
-- [ ] Sorting follows the shared contract.
-- [ ] Specialized endpoints enforce their required conditions.
-- [ ] Brand views are counted consistently.
-- [ ] Brand deletion respects product associations.
-- [ ] All brand regression tests pass.
+- [x] Popularity endpoint is operational.
+- [x] Every accepted filter changes query behavior correctly.
+- [x] Combined filters work.
+- [x] Sorting follows the shared contract.
+- [x] Specialized endpoints enforce their required conditions.
+- [x] Brand views are counted consistently.
+- [x] Brand deletion respects product associations.
+- [x] All brand regression tests pass.
 
 ---
+
+## Verification record
+
+**Complete** on fix/phase-05-brands, implementation 31287ee. All eight acceptance checks verified. See [client changes](../../README.md#brand-operations-phase-5). No database migration required.
+
+### Decisions
+
+- Popularity is a manual admin score from 0 to 100 inclusive, including fractions. A single conditional update checks availability, sets the score and records the acting administrator. It returns the public brand projection. Popularity is independent of views and product count.
+- Filters intersect with endpoint predicates. Both homepage query spellings are supported individually. Dotted and short metric sort names map to stored paths. Text relevance, top product count and seven-day trending have fixed rankings. Unsupported sort overrides and ambiguous aliases now return 422 instead of silently dropping inputs.
+- A successful public detail GET atomically returns the post-increment view count. Views count requests, not unique visitors. Viewing does not edit the trending timestamp. HEAD, failed requests, searches, lists and preview reads are excluded.
+- Brand deletion checks actual non-deleted assignments, not cached counts. Assignment and deletion write the same brand inside transactions, preventing both from committing against stale eligibility. Restore clears deletion without changing activity or verification. Full product lifecycle and counter reconciliation remain Phase 6 work.
+
+### Regression evidence
+
+- Before implementation, five of six initial [integration groups](../../tests/brands.integration.test.js) failed: missing popularity method (500), country-name rejection, HEAD counting, deletion despite a live reference, and unsupported specialty filters.
+- BRD-01 through BRD-03 close BRD-001: score boundaries, fractional values, invalid IDs and bodies, unavailable records, actor persistence and projection. [Permission coverage](../../tests/access.test.js) checks anonymous and non-admin requests.
+- BRD-04 through BRD-12 cover individual and combined flags, explicit false, exact countries, sort directions, stable pagination, aliases and invalid sorting alongside [shared contracts](../../tests/shared.contracts.test.js).
+- BRD-13 through BRD-15 close BRD-004: 12 simultaneous public requests returned distinct counts 1 through 12 and stored 12. Non-counting routes, missing counters, safe integer limits and unchanged edit timestamps were checked.
+- BRD-16 through BRD-18 cover cached-count drift, reassignment, competing creation and deletion, soft-deleted references, repeat restoration, inactive and deleted visibility, verification changes and fixed rankings.
+- Final npm run lint: clean. Final npm test: **316/316 passed across 14 files**. The separate npm test -- --config tests/phase-00.config.js run passed **4/4**, including the last previously failing baseline probe. The Node 26 warning remains tracked as DOC-003.
+
+Next: [Phase 6](phase-06.md).

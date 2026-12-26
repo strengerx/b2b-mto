@@ -83,12 +83,20 @@ JSON responses include `success`, `message`, `data` and `meta`. Errors additiona
 
 | List | Business filters | Sort fields |
 |---|---|---|
-| Brands | country, isFeatured, isVerified, showInHomepage | name, slug, order, createdAt, updatedAt, metrics.productCount, metrics.popularityScore |
+| Brands | country, isFeatured, isVerified, showInHomepage (alias showOnHomepage) | name, slug, order, createdAt, updatedAt, metrics.productCount, metrics.popularityScore (also productCount, popularityScore) |
 | Categories | parentId, isFeatured, showInMenu | name, slug, order, level, createdAt, updatedAt |
 | Products | categoryId, brandId, fulfillment | name, sku, createdAt |
 | Users | role | name, email, role, createdAt, updatedAt |
 
-Boolean filters accept `true` or `false`. Brand text search uses `q` with relevance ordering; top and trending lists retain their dedicated ranking.
+Boolean filters accept `true` or `false`.
+
+### Brand operations (Phase 5)
+
+- Administrators set manual popularity with `PATCH /api/v1/brands/:id/popularity` and a JSON body such as `{"score": 72.5}`. Send a number from 0 through 100 inclusive. The response contains the updated brand. The server records the acting account internally. Invalid scores or IDs return 422; missing, inactive or deleted brands return 404. Views do not change popularity.
+- Country names and codes are trimmed, exact matches; India and IN are distinct. Use either homepage query spelling, not both. Writes and responses use `showInHomepage`. Featured, verified and country routes intersect their fixed conditions with supplied filters. Conflicting conditions return an empty list.
+- Under `/api/v1/brands`, `/search` uses text relevance (pass `q` or `search`, not both), `/top` uses descending product count, and `/trending` uses most recently updated within seven days. These three routes now reject custom sorting with 422 instead of ignoring it. Specialized lists do not support deleted previews.
+- Each successful public detail GET increments `metrics.totalViews` atomically and returns the new value without changing `updatedAt`. This counts requests, not unique visitors. HEAD, lists, searches, failed lookups and explicit admin previews do not count.
+- Deletion needs a transaction-capable MongoDB deployment. Any non-deleted product referencing the brand blocks deletion with 409, even if hidden. Reassign it, set its `brandId` to null, or soft-delete it first. Restoration preserves the previous active and verification flags. No database migration is required.
 
 ### Cookie sessions
 
@@ -162,7 +170,7 @@ Only explicit execution writes derived ancestry, levels and direct non-deleted p
 ### Prerequisites
 
 - Node.js 22.12+, 24.x or 26+ for the test toolchain (verified with Node 26.14.0).
-- MongoDB. Product writes and category hierarchy changes use multi-document transactions and require a replica set or sharded cluster.
+- MongoDB. Product writes, brand deletion and category hierarchy changes use multi-document transactions and require a replica set or sharded cluster.
 
 ### Install
 
