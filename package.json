@@ -8,6 +8,8 @@
 		"start": "node server.js",
 		"test": "vitest run",
 		"test:watch": "vitest",
+		"catalog:check": "node scripts/catalog.js check",
+		"catalog:reconcile": "node scripts/catalog.js reconcile",
 		"categories:check": "node scripts/categories.js check",
 		"categories:repair": "node scripts/categories.js repair",
 		"lint": "eslint ."

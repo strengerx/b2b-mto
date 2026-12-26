@@ -26,6 +26,9 @@ export const createProduct = { body: fields };
 export const updateProduct = {
     body: fields.partial().refine(body => Object.keys(body).length > 0, "Provide at least one product field")
 };
+export const restoreProduct = {
+    body: fields.pick({ categoryId: true, brandId: true }).partial().optional()
+};
 export const listProducts = {
     query: listQuery(["name", "sku", "createdAt"], {
         categoryId: objectId.optional(),

@@ -17,7 +17,7 @@ export const Product = createModel({
         leadTimeDays: { type: Number, min: 0 },
         price: {
             type: new Schema({
-                amountMinor: { type: Number, min: 0, required: true },
+                amountMinor: { type: Number, min: 0, required: true, validate: Number.isSafeInteger },
                 currency: { type: String, match: /^[A-Z]{3}$/, required: true }
             }, { _id: false }),
             default: null

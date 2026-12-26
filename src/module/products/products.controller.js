@@ -32,7 +32,7 @@ export const destroy = catchAsync(async (req, res) => {
 });
 
 export const restore = catchAsync(async (req, res) => {
-    const { data } = await productsService.restoreById(req.validated.params.id);
+    const { data } = await productsService.restoreById(req.validated.params.id, { associations: req.validated.body });
     if (!data) throw notFound("Deleted product not found");
     return success(res, data, "Product restored");
 });

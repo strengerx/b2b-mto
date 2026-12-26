@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import Category from './categories.model.js';
-import { Product } from '../products/products.model.js';
+import { groupAssignments } from '../catalog/catalog.integrity.service.js';
 import { MAX_CATEGORY_DEPTH } from './categories.constants.js';
 import { active, crumb, hierarchy, key, lockHierarchy } from './categories.hierarchy.js';
 import { conflict, notFound } from '../../shared/errors/httpErrors.js';
@@ -10,10 +10,7 @@ import { conflict, notFound } from '../../shared/errors/httpErrors.js';
 export async function inspect(session) {
     const rows = await Category.collection.find({}, { session }).toArray();
     const graph = hierarchy(rows);
-    const grouped = await Product.aggregate([
-        { $match: { deletedAt: null } },
-        { $group: { _id: '$categoryId', count: { $sum: 1 } } }
-    ]).session(session);
+    const grouped = await groupAssignments('categoryId', session);
     const counts = new Map(grouped.map(row => [key(row._id), row.count]));
     const details = [];
     const changes = [];

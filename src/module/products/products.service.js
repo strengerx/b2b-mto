@@ -1,40 +1,20 @@
+import { Types } from "mongoose";
 import { visibleCategories, activeCatalogRecord } from "../categories/categories.visibility.js";
-import { listProducts } from "./products.schema.js";
+import { createProduct, updateProduct, listProducts, restoreProduct } from "./products.schema.js";
 import { BaseService } from "../../shared/services/BaseService.js";
-import { badRequest } from "../../shared/errors/httpErrors.js";
-import Category from "../categories/categories.model.js";
+import { conflict } from "../../shared/errors/httpErrors.js";
+import { adjustCounts, validateAssociations } from "../catalog/catalog.associations.js";
 import Brand from "../brands/brands.model.js";
 import { Product } from "./products.model.js";
 
-const associations = [["categoryId", Category], ["brandId", Brand]];
-
-// Each live product contributes one to its direct category and optional brand.
-async function adjustCounts(previous, current, session) {
-    for (const [field, model] of associations) {
-        const from = previous?.[field];
-        const to = current?.[field];
-        if (String(from) === String(to)) continue;
-
-        if (to) {
-            const result = await model.updateOne(
-                {
-                    _id: to, ...activeCatalogRecord,
-                    $or: [
-                        { "metrics.productCount": { $exists: false } },
-                        { "metrics.productCount": { $gte: 0, $lt: Number.MAX_SAFE_INTEGER } }
-                    ]
-                },
-                { $inc: { "metrics.productCount": 1 } }, { session, runValidators: true }
-            );
-            if (!result.matchedCount) throw badRequest("Unknown or inactive " + field);
-        }
-        if (from) {
-            await model.updateOne(
-                { _id: from, deletedAt: null, "metrics.productCount": { $gte: 1 } },
-                { $inc: { "metrics.productCount": -1 } }, { session, runValidators: true }
-            );
-        }
+// Internal callers may pass persisted ObjectIds rather than HTTP strings.
+function parseFields(schema, fields) {
+    if (!fields) return schema.parse(fields);
+    const input = { ...fields };
+    for (const field of ["categoryId", "brandId"]) {
+        if (input[field] instanceof Types.ObjectId) input[field] = String(input[field]);
     }
+    return schema.parse(input);
 }
 
 class ProductService extends BaseService {
@@ -58,9 +38,10 @@ class ProductService extends BaseService {
 
     create(fields, options) {
         return this.inTransaction(options, async session => {
-            const product = new Product(fields);
-            await adjustCounts(null, product, session);
+            const product = new Product(parseFields(createProduct.body, fields));
+            await validateAssociations(product, session);
             await product.save({ session });
+            await adjustCounts(null, product, session);
             return this.success(product);
         });
     }
@@ -70,25 +51,38 @@ class ProductService extends BaseService {
             const product = await Product.findOne({ _id: id, deletedAt: null }).session(session);
             if (!product) return this.success(null);
             const previous = { categoryId: product.categoryId, brandId: product.brandId };
-            product.set(fields);
-            await adjustCounts(previous, product, session);
+            product.set(parseFields(updateProduct.body, fields));
+            await validateAssociations(product, session);
             await product.save({ session });
+            await adjustCounts(previous, product, session);
             return this.success(product);
         });
     }
 
-    setDeleted(id, deleted, options) {
+    deleteById(id, options) {
         return this.inTransaction(options, async session => {
-            const product = await this.transition(id, deleted, { session });
-            if (!product) return this.success(null);
-            if (!deleted && !product.categoryId) throw badRequest("A category is required to restore this product");
-            await adjustCounts(deleted ? product : null, deleted ? null : product, session);
+            const product = await this.transition(id, true, { session });
+            if (product) await adjustCounts(product, null, session);
             return this.success(product);
         });
     }
 
-    deleteById(id, options) { return this.setDeleted(id, true, options); }
-    restoreById(id, options) { return this.setDeleted(id, false, options); }
+    restoreById(id, options = {}) {
+        return this.inTransaction(options, async session => {
+            const product = await Product.findById(id).session(session);
+            if (!product) return this.success(null);
+            if (!product.deletedAt) throw conflict("Record already active");
+            const replacements = parseFields(restoreProduct.body, options.associations);
+            if (replacements) product.set(replacements);
+            await validateAssociations(product, session);
+            // Keep the state predicate on the save as well as the snapshot read.
+            product.$where = { deletedAt: { $ne: null } };
+            product.deletedAt = null;
+            await product.save({ session });
+            await adjustCounts(null, product, session);
+            return this.success(product);
+        });
+    }
 }
 
 export const productsService = new ProductService(Product, {
