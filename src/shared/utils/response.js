@@ -21,10 +21,11 @@ export function sendResponse({
 }) {
     assertResolved(data);
     assertResolved(meta);
-    const requestId = randomUUID();
+    const requestId = res.locals?.requestId ?? randomUUID();
     res.set?.('X-Request-ID', requestId);
     const success = statusCode < 400;
     if (!success) code ??= codes[statusCode] ?? 'ERR_REQUEST';
+    if (res.locals) res.locals.errorCode = code;
     return res.status(statusCode).json({
         success, status, message, code, data, errors,
         ...(!success && { error: { code, message, requestId } }),

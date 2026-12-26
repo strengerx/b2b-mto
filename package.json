@@ -14,7 +14,8 @@
 		"catalog:reconcile": "node scripts/catalog.js reconcile",
 		"categories:check": "node scripts/categories.js check",
 		"categories:repair": "node scripts/categories.js repair",
-		"lint": "eslint ."
+		"lint": "eslint .",
+		"verify": "npm run lint && npm audit --omit=dev --audit-level=high && npm run test:coverage"
 	},
 	"keywords": [],
 	"author": "",
@@ -31,7 +32,6 @@
 		"helmet": "^8.1.0",
 		"jsonwebtoken": "^9.0.3",
 		"mongoose": "^9.1.4",
-		"morgan": "^1.10.1",
 		"swagger-ui-dist": "^5.31.0",
 		"zod": "^4.3.5"
 	},

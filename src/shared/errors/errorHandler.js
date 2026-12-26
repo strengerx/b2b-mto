@@ -18,7 +18,6 @@ function normalize(err) {
     const mapped = mapDbError(err);
     if (mapped instanceof AppError && mapped.statusCode < 500) return mapped;
     if (mapped instanceof AppError && mapped.statusCode === 503) return mapped;
-    console.error('Unexpected request error', err);
     return new AppError('Something went wrong. Please try again later.', 500);
 }
 

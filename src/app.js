@@ -21,6 +21,7 @@ import { authenticate } from "./shared/middlewares/authenticate.js";
 
 const app = express();
 
+app.use(requestLogger);
 app.use(helmet())
 app.set("trust proxy", TRUST_PROXY_HOPS);
 // Fragment credentials stay in the browser; no action is consumed on GET.
@@ -39,7 +40,7 @@ app.get('/health/live', validate(), (req, res) => success(res, { status: 'ok' })
 app.get('/health/ready', validate(), async (req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
-        if (mongoose.connection.readyState !== 1) throw new Error('Disconnected');
+        if (req.socket.server?.draining || mongoose.connection.readyState !== 1) throw new Error('Disconnected');
         const hello = await mongoose.connection.db.admin().command({ hello: 1 }, { timeoutMS: 2000 });
         assertTransactionSupport(hello);
         return success(res, { status: 'ready' });
@@ -54,7 +55,6 @@ app.use(cors((req, done) => done(null,
         ? { origin: false } : corsOptions)));
 app.use(express.json({ limit: "15kb" }));
 app.use(cookieParser());
-app.use(requestLogger);
 
 app.get("/", validate(), (req, res) => {
     return success(res, null, "It's working 😎");

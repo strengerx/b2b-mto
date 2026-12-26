@@ -51,7 +51,7 @@ export const verifyCredentials = async ({
     const validatedConstraints = {};
     for (const key of Object.keys(constraints)) {
         if (!VALID_CONSTRAINT_KEYS.includes(key)) {
-            logger.warn(`[AUTH] Invalid constraint key attempted: ${key}`);
+            logger.warn('auth.invalid_constraint');
             throw new AppError("Invalid query constraints", 400);
         }
         if (constraints[key]) {
@@ -83,12 +83,12 @@ export const verifyCredentials = async ({
     }
 
     if (user.isBlocked) {
-        logger.warn(`[AUTH] Blocked account login attempt: ${user._id}`);
+        logger.warn('auth.blocked');
         throw new AppError("Account is blocked", 403);
     }
 
     user.password = undefined;
 
-    logger.info(`[AUTH] Successful login for user: ${user._id}`);
+    logger.info('auth.login');
     return user;
 };

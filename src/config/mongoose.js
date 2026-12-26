@@ -22,23 +22,23 @@ export const connectDB = async (uri = MONGO_URI) => {
         });
 
         assertTransactionSupport(await conn.connection.db.admin().command({ hello: 1 }));
-        logger.info(`🟢 MongoDB connected: ${conn.connection.host}`);
+        logger.info('database.connected');
         return conn;
     } catch (err) {
         await mongoose.disconnect();
-        console.error('🔴 MongoDB connection failed:', err);
+        logger.error('database.connection_failed');
         throw err; // let server bootstrap handle crash
     }
 };
 
 mongoose.connection.on('disconnected', () => {
-    logger.info('⚠ MongoDB disconnected');
+    logger.warn('database.disconnected');
 });
 
 mongoose.connection.on('reconnected', () => {
-    logger.info('🟢 MongoDB reconnected');
+    logger.info('database.reconnected');
 });
 
-mongoose.connection.on('error', (err) => {
-    console.error('❌ MongoDB runtime error:', err);
+mongoose.connection.on('error', () => {
+    logger.error('database.error');
 });

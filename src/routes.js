@@ -7,11 +7,12 @@ import brands from "./module/brands/brands.routes.js";
 
 const router = Router();
 
-// Public routes (auth + user registration)
-router.use(auth.basePath, auth.routes);
-router.use(user.basePath, user.routes);
-router.use(category.basePath, category.routes);
-router.use(products.basePath, products.routes);
-router.use(brands.basePath, brands.routes);
+// Preserve only static mount names when errors unwind nested Express routers.
+for (const module of [auth, user, category, products, brands]) {
+    router.use(module.basePath, (req, res, next) => {
+        res.locals.mount = '/api/v1' + module.basePath;
+        next();
+    }, module.routes);
+}
 
 export default router;
