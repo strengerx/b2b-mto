@@ -11,3 +11,20 @@ The suite compares mounted paths and methods in both directions, validates the s
 For a manual smoke test, start a clean checkout using [installation](installation.md). Open Swagger, expand Check readiness, select Try it out and Execute. Expect HTTP 200 and data.status ready. Check the browser network panel for failed script or specification loads.
 
 Run npm run test:performance separately. See [test guide](../tests/README.md) for isolation, thresholds and benchmark limits.
+
+
+## Follow-up regression plan
+
+These are proposed checks. Track implementation and results against the [phase acceptance criteria](roadmap.md). Use disposable data and a fake mail provider.
+
+Phase | Evidence to retain
+--- | ---
+11 | Read-back assertions for partial SEO and social edits, including competing updates
+12 | Index comparisons before and after checks, duplicate fixtures and conflict reports
+13 | Registration and email-change failure injection, retry limits, restart and expired-link results
+14 | Retention boundary fixtures and active-session survival
+15 | Dataset sizes, query plans, p95 latency, memory, lock retries and page consistency
+16 | Redacted telemetry samples and response-contract results
+17 | Candidate SHA, CI run, staging smoke tests, restore timing and rollback outcome
+
+Run `npm run verify` and separately `npm run test:performance` on comparable hardware with the same seed. Record Node and MongoDB versions and distinguish skipped tests from passes. Use [the existing benchmark](stabilization/phase-08.md#performance-and-indexes) as historical evidence only.
