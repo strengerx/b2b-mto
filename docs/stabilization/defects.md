@@ -4,10 +4,10 @@ IDs are permanent. Add new IDs rather than renumbering. Record the resolving pha
 
 ID | Finding | Priority | Status
 --- | --- | --- | ---
-CAT-001 | Missing integrity checker | P0 | Reproduced in Phase 0
-CAT-002 | Descendant hierarchy corruption | P0 | Open
-CAT-003 | Stale breadcrumbs | P0 | Public path fixed in Phase 3; stale persisted ancestor names reproduced, pending Phase 4
-CAT-004 | Subtree depth violation | P0 | Open
+CAT-001 | Missing integrity checker | P0 | Closed Phase 4 - 7e75564; see [verification](phase-04.md#verification-record)
+CAT-002 | Descendant hierarchy corruption | P0 | Closed Phase 4 - 7e75564; see [verification](phase-04.md#verification-record)
+CAT-003 | Stale breadcrumbs | P0 | Closed Phase 4 - 7e75564; see [verification](phase-04.md#verification-record)
+CAT-004 | Subtree depth violation | P0 | Closed Phase 4 - 7e75564; see [verification](phase-04.md#verification-record)
 CAT-005 | Incorrect product count helpers | P1 | Closed Phase 2 - 6e1767d; see [verification](phase-02.md#verification-record)
 CAT-006 | Client-controlled metrics | P1 | Closed Phase 3 - 81d3c55; see [verification](phase-03.md#verification-record)
 CAT-007 | Repeated tree queries | P2 | Closed Phase 3 - 81d3c55; see [verification](phase-03.md#verification-record)

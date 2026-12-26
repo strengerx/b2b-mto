@@ -10,7 +10,7 @@ Phase | Status
 [Phase 1 — Dependencies and environment stabilization](phase-01.md) | Complete - [evidence](phase-01.md#verification-record)
 [Phase 2 — Shared services and application contracts](phase-02.md) | Complete - [evidence](phase-02.md#verification-record)
 [Phase 3 — Validation, authorization and visibility](phase-03.md) | Complete - [evidence](phase-03.md#verification-record)
-[Phase 4 — Category hierarchy and data integrity](phase-04.md) | Not started
+[Phase 4 — Category hierarchy and data integrity](phase-04.md) | Complete - [evidence](phase-04.md#verification-record)
 [Phase 5 — Brand module completion](phase-05.md) | Not started
 [Phase 6 — Product lifecycle and catalog consistency](phase-06.md) | Not started
 [Phase 7 — Authentication and user management](phase-07.md) | Not started

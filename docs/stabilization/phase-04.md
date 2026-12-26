@@ -215,17 +215,39 @@ CAT-22 | Product count helper | Resolved numeric result
 
 ## Acceptance criteria
 
-- [ ] Integrity endpoint is functional.
-- [ ] No unsupported service method calls remain.
-- [ ] Moving categories rebuilds every affected descendant.
-- [ ] Renaming categories updates descendant breadcrumbs.
-- [ ] Subtree depth validation is correct.
-- [ ] Circular relationships are prevented.
-- [ ] Category deletion respects product associations.
-- [ ] Failed writes leave the tree unchanged.
-- [ ] Tree retrieval avoids per-node database queries.
-- [ ] Incorrect Mongoose middleware is corrected.
-- [ ] Existing data can be inspected and safely repaired.
-- [ ] All category regression tests pass.
+- [x] Integrity endpoint is functional.
+- [x] No unsupported service method calls remain.
+- [x] Moving categories rebuilds every affected descendant.
+- [x] Renaming categories updates descendant breadcrumbs.
+- [x] Subtree depth validation is correct.
+- [x] Circular relationships are prevented.
+- [x] Category deletion respects product associations.
+- [x] Failed writes leave the tree unchanged.
+- [x] Tree retrieval avoids per-node database queries.
+- [x] Incorrect Mongoose middleware is corrected.
+- [x] Existing data can be inspected and safely repaired.
+- [x] All category regression tests pass.
 
 ---
+
+## Verification record
+
+**Complete** on fix/phase-04-categories, implementation 7e75564. All twelve acceptance checks verified. See [API migration and operator instructions](../../README.md#category-hierarchy-and-maintenance-phase-4).
+
+### Decisions and scope
+
+- Create, move, rename, archive, delete and maintenance writes share a revision document in the same MongoDB transaction. An overlapping writer must retry against fresh state. Existing transaction sessions are reused. The service is the boundary for structural writes; direct database edits do not participate in this protocol.
+- Parent links determine paths and subtree membership, even with stale metadata. Category saves and single-record parent updates derive paths from bounded ancestor walks. Moves validate the deepest resulting path before writes. Structural updates assemble the hierarchy in memory and batch descendants; the public tree retains its one-query implementation. This targets moderate catalogs; measure large catalogs in Phase 8.
+- Leaf deletion needs no cascade. Branch deletion requires moveUp or archive. Both promote direct children and rebuild descendants; archive also disables all surviving descendants. Any non-deleted product assignment in the branch blocks either operation regardless of cached counts. This preserves hidden assignments too. A parent cannot be disabled while its descendants are active.
+- The read-only checker covers live categories, historical parent references and non-deleted product assignments. Repair only changes unambiguous derived fields; it never guesses new parents or deletes rows. Dry-run, execute, transactional backup, guarded rollback and recheck are documented in the operator instructions. No project database was modified. No schema migration is required.
+
+### Regression evidence
+
+- Before implementation, eight of nine initial [integrity tests](../../tests/categories.integrity.test.js) failed; the pre-existing single-query tree passed.
+- CAT-01 through CAT-11: root and child paths, unavailable parents, self and descendant cycles with stale ancestry, root moves, renames and slug changes, exact-limit success and too-deep rejection. These close CAT-002, CAT-003 and CAT-004.
+- CAT-12 through CAT-15: injected descendant write failure, [sibling collision rollback](../../tests/categories.hierarchy.test.js), actual product assignment checks, archive, promotion, explicit HTTP cascade policy and [managed field validation](../../tests/access.test.js). The [shared transaction regression](../../tests/shared.contracts.test.js) removes the restored product before promotion and still verifies outer rollback.
+- CAT-16 through CAT-19: healthy admin endpoint (CAT-001), corrupted and ambiguous fixtures, opposing concurrent moves with exactly one winner, and 100 nodes assembled with one category find.
+- CAT-20 through CAT-22: unchanged dry-run snapshots, repeat execution with no changes, exact rollback, refusal after a newer edit, invalid CLI modes, safe integer counters and underflow prevention. The CLI ran as separate Node processes against the disposable replica set.
+- Final npm run lint: clean. Final npm test: **306/306 passed in 13 files**. Separate npm test -- --config tests/phase-00.config.js: three passed, including both category probes. Only BRD-001 remains red, assigned to Phase 5. DOC-003 remains a non-failing warning.
+
+Next: [Phase 5](phase-05.md).

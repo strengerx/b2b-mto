@@ -127,7 +127,22 @@ Admin writes: create, patch, soft-delete, and `POST /api/v1/products/:id/restore
 
 Brand and category creation and updates use the parsed request body. Admins can change a user's role through `PATCH /api/v1/users/:id`; profile updates through `PATCH /api/v1/users/me` cannot change roles.
 
-`DELETE /api/v1/categories/:id` defaults to `cascade=moveUp`: it promotes direct children and rebuilds descendant breadcrumbs and levels. The alternative, `cascade=archive`, marks direct children inactive. Unknown strategies return `422` without changing the tree.
+### Category hierarchy and maintenance (Phase 4)
+
+- Category creation, moves, renames and deletion now require MongoDB transactions (replica set or sharded cluster). Use the category service for structural writes, not direct model updates. Roots have level 0; the maximum level is 3. Deactivate active descendants first.
+- **Client migration:** DELETE /api/v1/categories/:id no longer defaults to promotion when children exist. Send ?cascade=moveUp to promote children, or ?cascade=archive to promote them and deactivate the entire surviving subtree. Both rebuild paths. No strategy is required for a leaf. Missing strategy on a branch, repeated deletion or any non-deleted product in the subtree returns 409. Reassign or soft-delete products first. Unknown strategies return 422.
+- ADMIN can inspect GET /api/v1/categories/admin/integrity-check. HTTP 200 reports a completed check, not necessarily healthy data: inspect data.valid and data.details. Soft-deleted nodes are historical; references to them from live categories or products are reported.
+
+Run these commands with MONGO_URI pointing to the intended database. Check and dry-run do not modify records. Review proposed fields and unresolved findings before choosing execution.
+
+```sh
+npm run categories:check
+npm run categories:repair -- --dry-run
+npm run categories:repair -- --execute
+npm run categories:repair -- --rollback <backup-id>
+```
+
+Only explicit execution writes derived ancestry, levels and direct non-deleted product counts. Missing, deleted or circular parents, over-depth paths and active nodes under inactive parents need manual review. No categories are deleted or automatically reparented. Changes and before/after images in category_repair_backups commit together; retain the printed backupId. Rollback restores the exact originals and refuses changed hierarchy revisions, changed records or changed assignment counts. Retain a separate database backup for disaster recovery. Both operations recheck integrity. Exit 0 means clean, 2 means findings remain (including expected findings after rollback), 1 means usage or execution error. No schema migration is needed; check existing catalogs before use.
 
 ## Tech stack
 
@@ -147,7 +162,7 @@ Brand and category creation and updates use the parsed request body. Admins can 
 ### Prerequisites
 
 - Node.js 22.12+, 24.x or 26+ for the test toolchain (verified with Node 26.14.0).
-- MongoDB. Product writes and category cascade deletion use multi-document transactions and require a replica set or sharded cluster.
+- MongoDB. Product writes and category hierarchy changes use multi-document transactions and require a replica set or sharded cluster.
 
 ### Install
 
