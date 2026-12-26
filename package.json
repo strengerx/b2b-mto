@@ -7,6 +7,8 @@
 		"dev": "nodemon server.js",
 		"start": "node server.js",
 		"test": "vitest run",
+		"test:coverage": "vitest run --coverage",
+		"test:performance": "vitest run --config tests/performance.config.js",
 		"test:watch": "vitest",
 		"catalog:check": "node scripts/catalog.js check",
 		"catalog:reconcile": "node scripts/catalog.js reconcile",
@@ -35,6 +37,7 @@
 	},
 	"devDependencies": {
 		"@eslint/js": "^9.39.2",
+		"@vitest/coverage-v8": "5.1.2",
 		"eslint": "^9.39.2",
 		"globals": "^17.0.0",
 		"mongodb-memory-server": "^12.1.0",

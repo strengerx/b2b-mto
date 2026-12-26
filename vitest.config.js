@@ -4,6 +4,19 @@ export default defineConfig({
     test: {
         globalSetup: ['./tests/database.setup.js'],
         maxWorkers: 2,
+        coverage: {
+            provider: 'v8', reportOnFailure: true,
+            include: ['src/**/*.js'],
+            reporter: ['text', 'json-summary', 'json'],
+            thresholds: {
+                statements: 85, branches: 80,
+                'src/**/*.service.js': { statements: 90, perFile: true },
+                'src/shared/services/BaseService.js': { statements: 90 },
+                'src/module/**/*.{actions,associations,hierarchy,maintenance,visibility}.js': {
+                    statements: 90, perFile: true
+                }
+            }
+        },
         hookTimeout: 60000,
         testTimeout: 30000,
         teardownTimeout: 30000,

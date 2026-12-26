@@ -123,6 +123,8 @@ const Brand = createModel({
     plugins: [softDeletePlugin],
     setup(schema) {
         // Compound indexes for common queries
+        // Equality predicates followed by the default stable page order.
+        schema.index({ deletedAt: 1, "status.isActive": 1, order: 1, _id: 1 });
         schema.index({ country: 1, isFeatured: 1 });
         schema.index({ createdAt: -1 });
         schema.index({ "metrics.productCount": -1 });
